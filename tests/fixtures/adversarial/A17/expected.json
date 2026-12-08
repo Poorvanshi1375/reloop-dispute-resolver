@@ -1,0 +1,11 @@
+{
+  "spec_case": "A17",
+  "description": "New carrier name, status Out for Delivery",
+  "expected": {
+    "A17": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4"
+    }
+  }
+}

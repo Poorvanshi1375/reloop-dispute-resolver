@@ -1,0 +1,11 @@
+{
+  "spec_case": "A03",
+  "description": "Status Delivered but the note says it went to a neighbour",
+  "expected": {
+    "A03": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R1"
+    }
+  }
+}

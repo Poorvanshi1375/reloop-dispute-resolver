@@ -1,0 +1,14 @@
+{
+  "spec_case": "A19",
+  "description": "Chat block for an order that is not in orders.csv",
+  "expected": {
+    "A19": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4"
+    }
+  },
+  "warnings_include": [
+    "ZZ999"
+  ]
+}

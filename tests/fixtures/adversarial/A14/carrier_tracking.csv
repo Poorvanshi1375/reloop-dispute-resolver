@@ -1,0 +1,2 @@
+order_id,carrier,signature_required,signed_by,delivery_status,last_scan_date,last_scan_location,delivered_date,delivery_notes
+A14,QuickPost,No,,Delivered,2025-03-05,local depot,2025-03-05,left at door

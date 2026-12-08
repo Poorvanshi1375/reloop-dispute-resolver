@@ -1,0 +1,11 @@
+{
+  "spec_case": "A07",
+  "description": "Seller admits fault in new wording",
+  "expected": {
+    "A07": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R2"
+    }
+  }
+}

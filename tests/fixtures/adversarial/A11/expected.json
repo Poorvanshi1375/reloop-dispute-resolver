@@ -1,0 +1,14 @@
+{
+  "spec_case": "A11",
+  "description": "Partial refund offered and accepted, then the buyer asks for a full refund",
+  "expected": {
+    "A11": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R2",
+      "flags_include": [
+        "settlement_reopened"
+      ]
+    }
+  }
+}

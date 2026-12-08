@@ -1,0 +1,33 @@
+{
+  "spec_case": "A18",
+  "description": "Hinglish chat: the offline extractor finds nothing, the LLM reads a non-receipt claim",
+  "expected": {
+    "A18": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "extractor_used": "heuristic"
+    }
+  },
+  "llm": {
+    "overrides": {
+      "A18": {
+        "buyer_claims_non_receipt": {
+          "value": "yes",
+          "quote": "item nahi mila abhi tak"
+        }
+      }
+    },
+    "expected": {
+      "A18": {
+        "verdict": "escalate",
+        "confidence": "medium",
+        "rule_id": "R4",
+        "extractor_used": "llm+heuristic",
+        "flags_exclude": [
+          "extractor_disagreement"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "spec_case": "A10",
+  "description": "Signed by J.SMITH, buyer handle priya_s",
+  "expected": {
+    "A10": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R3-signature",
+      "flags_include": [
+        "signature_mismatch"
+      ]
+    }
+  }
+}

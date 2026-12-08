@@ -6,7 +6,6 @@ structured-output schema; FakeClient serves them in place of the Anthropic clien
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -25,32 +24,12 @@ from resolver.loaders import Dataset, load_config, load_dataset
 from resolver.merge import COMBINED, CrossCheckedExtractor, heuristic_only, merge
 from resolver.models import FACT_FIELDS, FACT_SPEAKER, FactValue, Order, SpeakerRole, Tracking
 
+from llm_fakes import answers_from as _answers_json, make_extractor, order_id_of as _order_id, response as _response
+
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "data" / "sample"
 RECORDED = ROOT / "tests" / "fixtures" / "llm"
 CONFIG = load_config(ROOT / "config.yaml")
-
-
-def _response(text, stop_reason="end_turn"):
-    return SimpleNamespace(stop_reason=stop_reason, stop_details=None, content=[SimpleNamespace(type="text", text=text)])
-
-
-class FakeClient:
-    """Stands in for anthropic.Anthropic(); `reply(prompt)` returns the JSON text, a response, or raises."""
-
-    def __init__(self, reply):
-        self.reply = reply
-        self.calls = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
-
-    def _create(self, **kwargs):
-        self.calls.append(kwargs)
-        result = self.reply(kwargs["messages"][0]["content"])
-        return result if isinstance(result, SimpleNamespace) else _response(result)
-
-
-def _order_id(prompt):
-    return prompt.splitlines()[0].removeprefix("Order: ").strip()
 
 
 def recorded(prompt):
@@ -58,16 +37,7 @@ def recorded(prompt):
 
 
 def answers_from(facts, category="non_receipt"):
-    """Serialise Facts into the model's answer shape, as an LLM that agrees with the heuristic would."""
-    data = {"dispute_category": category}
-    for name in FACT_FIELDS:
-        fact = getattr(facts, name)
-        data[name] = {"value": fact.value.value, "quote": fact.quote or ""}
-    return data
-
-
-def make_extractor(reply, tmp_path=None):
-    return LLMExtractor(cache_dir=tmp_path, client=FakeClient(reply))
+    return json.loads(_answers_json(facts, category))
 
 
 @pytest.fixture(scope="module")

@@ -1,0 +1,11 @@
+{
+  "spec_case": "A15",
+  "description": "Counterfeit claim, seller agrees and refunds",
+  "expected": {
+    "A15": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R5"
+    }
+  }
+}

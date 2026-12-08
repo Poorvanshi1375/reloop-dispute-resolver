@@ -1,0 +1,38 @@
+{
+  "spec_case": "A21",
+  "description": "Buyer with three earlier disputes of the same kind; current case has a seller admission",
+  "expected": {
+    "A21": {
+      "verdict": "refund",
+      "confidence": "medium",
+      "rule_id": "R2",
+      "flags_include": [
+        "buyer_pattern"
+      ]
+    },
+    "A21B": {
+      "verdict": "refund",
+      "confidence": "medium",
+      "rule_id": "R2",
+      "flags_include": [
+        "buyer_pattern"
+      ]
+    },
+    "A21C": {
+      "verdict": "refund",
+      "confidence": "medium",
+      "rule_id": "R2",
+      "flags_include": [
+        "buyer_pattern"
+      ]
+    },
+    "A21D": {
+      "verdict": "refund",
+      "confidence": "medium",
+      "rule_id": "R2",
+      "flags_include": [
+        "buyer_pattern"
+      ]
+    }
+  }
+}

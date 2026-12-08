@@ -1,0 +1,14 @@
+{
+  "spec_case": "A02",
+  "description": "Non-receipt with no tracking row",
+  "expected": {
+    "A02": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R0-data",
+      "missing_include": [
+        "tracking"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "spec_case": "A05",
+  "description": "In Transit, last scan 10 days before the dispute",
+  "expected": {
+    "A05": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R1",
+      "reason_include": "10 days"
+    }
+  }
+}

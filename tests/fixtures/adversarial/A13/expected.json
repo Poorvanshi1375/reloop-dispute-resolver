@@ -1,0 +1,14 @@
+{
+  "spec_case": "A13",
+  "description": "Negation traps: no receipt admission",
+  "expected": {
+    "A13": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "flags_exclude": [
+        "receipt_before_delivery"
+      ]
+    }
+  }
+}

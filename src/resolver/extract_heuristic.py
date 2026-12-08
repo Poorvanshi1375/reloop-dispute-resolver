@@ -75,7 +75,7 @@ RETRACTION = _compile(
     r"\bi was wrong\b",
     r"\bspoke too soon\b",
 )
-# Self-attributing admissions count even inside a question ("a partial refund for the mix-up?").
+# Self-attributing admissions count even inside a question ("discount for my mix-up?").
 SELLER_ADMITS_ANYWHERE = _compile(
     r"\bmix(?:ed)?\s+(?:\w+\s+){0,3}up\b",
     r"\bmix-?up\b",

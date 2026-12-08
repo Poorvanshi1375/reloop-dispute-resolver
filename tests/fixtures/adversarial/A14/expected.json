@@ -1,0 +1,15 @@
+{
+  "spec_case": "A14",
+  "description": "Damage claim, seller says it was fine when shipped",
+  "expected": {
+    "A14": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "missing_include": [
+        "buyer_photos"
+      ],
+      "reason_include": "seller disputes"
+    }
+  }
+}

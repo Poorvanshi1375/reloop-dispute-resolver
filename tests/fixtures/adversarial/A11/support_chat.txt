@@ -1,0 +1,5 @@
+=== A11 ===
+[2025-03-06] Buyer: this is a medium, I ordered a large
+[2025-03-06] Seller: sorry, the wrong size went out. want a partial refund or an exchange?
+[2025-03-06] Buyer: partial refund is fine
+[2025-03-09] Buyer: actually I want a full refund

@@ -1,0 +1,12 @@
+{
+  "spec_case": "A06",
+  "description": "In Transit, last scan 2 days before the dispute, no seller reply",
+  "expected": {
+    "A06": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "reason_include": "too early to call it lost"
+    }
+  }
+}

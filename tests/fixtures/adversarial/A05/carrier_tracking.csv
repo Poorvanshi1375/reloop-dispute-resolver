@@ -1,0 +1,2 @@
+order_id,carrier,signature_required,signed_by,delivery_status,last_scan_date,last_scan_location,delivered_date,delivery_notes
+A05,QuickPost,No,,In Transit,2025-02-28,regional hub,,

@@ -1,0 +1,11 @@
+{
+  "spec_case": "A12",
+  "description": "Seller only offers a refund as a question; buyer never replies",
+  "expected": {
+    "A12": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4"
+    }
+  }
+}

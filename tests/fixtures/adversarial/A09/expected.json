@@ -1,0 +1,14 @@
+{
+  "spec_case": "A09",
+  "description": "Buyer receipt message dated before the delivered date",
+  "expected": {
+    "A09": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "flags_include": [
+        "receipt_before_delivery"
+      ]
+    }
+  }
+}

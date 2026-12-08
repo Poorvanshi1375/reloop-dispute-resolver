@@ -1,0 +1,14 @@
+{
+  "spec_case": "A20",
+  "description": "Duplicate tracking rows: the later scan must win, not the later row",
+  "expected": {
+    "A20": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "flags_include": [
+        "duplicate_tracking"
+      ]
+    }
+  }
+}

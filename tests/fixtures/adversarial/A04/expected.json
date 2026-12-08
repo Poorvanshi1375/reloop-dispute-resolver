@@ -1,0 +1,11 @@
+{
+  "spec_case": "A04",
+  "description": "Returned to Sender",
+  "expected": {
+    "A04": {
+      "verdict": "refund",
+      "confidence": "high",
+      "rule_id": "R1"
+    }
+  }
+}

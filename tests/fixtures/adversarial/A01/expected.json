@@ -1,0 +1,14 @@
+{
+  "spec_case": "A01",
+  "description": "Non-receipt, no chat block at all, delivered unsigned",
+  "expected": {
+    "A01": {
+      "verdict": "escalate",
+      "confidence": "medium",
+      "rule_id": "R4",
+      "missing_include": [
+        "delivery_photo_or_gps"
+      ]
+    }
+  }
+}

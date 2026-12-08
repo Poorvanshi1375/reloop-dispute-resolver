@@ -1,0 +1,32 @@
+{
+  "spec_case": "A22",
+  "description": "LLM and heuristic disagree on buyer_confirmed_receipt",
+  "expected": {
+    "A22": {
+      "verdict": "deny",
+      "confidence": "high",
+      "rule_id": "R3"
+    }
+  },
+  "llm": {
+    "overrides": {
+      "A22": {
+        "buyer_confirmed_receipt": {
+          "value": "no",
+          "quote": ""
+        }
+      }
+    },
+    "expected": {
+      "A22": {
+        "verdict": "escalate",
+        "confidence": "low",
+        "rule_id": "R4-extractors",
+        "flags_include": [
+          "extractor_disagreement"
+        ],
+        "reason_include": "heuristic reading gives deny under R3"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "spec_case": "A16",
+  "description": "Unknown dispute reason, no admission",
+  "expected": {
+    "A16": {
+      "verdict": "escalate",
+      "confidence": "low",
+      "rule_id": "R4",
+      "missing_include": [
+        "clear_dispute_reason"
+      ]
+    }
+  }
+}

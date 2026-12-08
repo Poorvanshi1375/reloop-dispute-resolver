@@ -28,7 +28,7 @@ from .models import (
 )
 
 SOURCE = "llm"
-PROMPT_VERSION = "facts-v1"
+PROMPT_VERSION = "facts-v2"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 DEFAULTS = {"model": "claude-opus-5-5", "effort": "medium", "max_tokens": 16000, "cache_dir": ".cache"}
 
@@ -50,31 +50,31 @@ Judge meaning, not keywords: negations, questions, hypotheticals and sarcasm do 
 
 Questions (speaker in brackets), each with an example that is a yes and one that is not:
 buyer_confirmed_receipt [buyer]: the buyer says they have the item now (received it, found it, are using it).
-  yes: "just got the camera, looks great!"   not: "has it arrived?", "I didn't say I got it", "ok got it" meaning understood
+  yes: "the kettle came this morning, works fine"   not: "is it out for delivery yet?", "I never said it arrived", "ok got it" meaning understood
 receipt_names_item [buyer]: the buyer's receipt message names the ordered item or a clear synonym. Unknown if there is no receipt message.
-  yes: "love the jacket!" for a Denim Jacket   not: "found it!"
-buyer_retracted_receipt [buyer]: after confirming receipt, the buyer takes it back with an explanation (mixed it up with another package, it was not theirs). A later bare "I never received it" is not a retraction. Unknown if there is no receipt message.
-  yes: "I think I mixed this up with a different package"   not: "actually I never received this, I need a refund"
+  yes: "the speaker showed up today" for a Bluetooth Speaker   not: "it's here!"
+buyer_retracted_receipt [buyer]: after confirming receipt, the buyer takes it back with an explanation (it was another parcel, it belonged to someone else). A later bare "I don't have it" is not a retraction. Unknown if there is no receipt message.
+  yes: "sorry, that box was my roommate's order, mine still isn't here"   not: "wait, I don't actually have it, refund please"
 buyer_claims_non_receipt [buyer]: the buyer says they do not have the item.
-  yes: "never got this, need a refund"   not: "the lamp arrived cracked"
+  yes: "nothing has shown up yet"   not: "the mug came chipped"
 seller_admits_error [seller]: the seller acknowledges their own fulfilment or listing error: wrong item, size or colour, mislabelling, poor packaging, a confirmed fault, or a mix-up.
-  yes: "grabbed the wrong one off the shelf"   not: "it was fine when I shipped it", "did I send the wrong size?"
+  yes: "my mistake, I packed the medium instead of the large"   not: "it left here in perfect shape", "is it the wrong shade?"
 seller_granted_full_refund [seller]: the seller states they are refunding, or have refunded, in full and unconditionally. An offer, a question, a partial refund or a refund that depends on a return is not a grant.
-  yes: "refunding you now"   not: "want a refund?", "I'll refund once you send it back"
+  yes: "I've issued your refund"   not: "should I refund you?", "refund once it's back with me"
 remedy_offered [seller]: the seller offers a partial refund, exchange, replacement, discount or letting the buyer keep the item, or asks whether the buyer wants a refund.
-  yes: "want a partial refund or an exchange?"   not: "let me check with the carrier"
+  yes: "I can knock 20% off or swap it for the right one"   not: "I'll ask the courier"
 buyer_accepted_remedy [buyer]: after a remedy was offered, the buyer accepts it without asking for more. Unknown if nothing was offered.
-  yes: "partial refund is fine, thanks"   not: "ok but I want a full refund"
+  yes: "20% off works for me"   not: "fine, but I still want my money back"
 buyer_reopened_after_remedy [buyer]: after accepting a remedy or being granted a refund, the buyer asks for more or reopens the dispute. Unknown if no remedy was accepted and no refund was granted.
-  yes: "actually I want a full refund"   not: "thanks!"
-seller_disputes_claim [seller]: the seller pushes back on the buyer's claim (it was fine when shipped, it is genuine, tracking shows it delivered or signed).
-  yes: "the tracking shows a signature at your address"   not: "so sorry about that"
+  yes: "on second thought I'd like a full refund"   not: "great, thank you"
+seller_disputes_claim [seller]: the seller pushes back on the buyer's claim (it was fine when shipped, it is genuine, the courier shows it delivered or signed).
+  yes: "the courier has a photo of it at your door"   not: "really sorry about this"
 address_change_requested [buyer]: the buyer asks for the order to go to a different address.
-  yes: "can you ship this to my PO box instead?"   not: "what address do you have on file?"
+  yes: "please send it to my office address instead"   not: "which address is on the order?"
 address_change_confirmed [seller]: the seller confirms the delivery address was changed or will be used.
-  yes: "sure thing, updated the shipping address on the order"   not: "sorry, it already shipped"
+  yes: "done, the label now has your office address"   not: "too late, it's already with the courier"
 buyer_alleges_other_signer [buyer]: the buyer says someone else signed for the package.
-  yes: "someone else must have signed for it"   not: "I never got it"
+  yes: "that signature isn't mine, someone else took it"   not: "it never arrived"
 
 Also give dispute_category: your reading of the buyer's dispute reason, one of non_receipt, not_shipped, \
 wrong_item, damaged, not_as_described, counterfeit, other.
