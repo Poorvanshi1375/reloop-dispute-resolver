@@ -3,13 +3,14 @@
 Rule 6 (history) runs afterwards in history.py and can never turn a verdict into deny.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
 from . import confidence
 from .models import (
     ConfidenceLevel,
     DisputeCategory,
+    FACT_SPEAKER,
     Facts,
     Order,
     ReviewPriority,
@@ -49,11 +50,6 @@ ADDR_REQUEST = "address_change_requested"
 ADDR_CONFIRMED = "address_change_confirmed"
 OTHER_SIGNER = "buyer_alleges_other_signer"
 
-_SPEAKER = {
-    RECEIPT: "Buyer", NAMES_ITEM: "Buyer", RETRACTED: "Buyer", CLAIM: "Buyer", ACCEPTED: "Buyer",
-    REOPENED: "Buyer", ADDR_REQUEST: "Buyer", OTHER_SIGNER: "Buyer",
-    ADMITS: "Seller", GRANT: "Seller", OFFER: "Seller", DISPUTES: "Seller", ADDR_CONFIRMED: "Seller",
-}
 _NOT_DELIVERED_REASON = {
     S.NEVER_SHIPPED: "Tracking shows the carrier never picked the package up",
     S.LOST: "Tracking shows the package was lost or returned to sender",
@@ -74,6 +70,7 @@ class Case:
     stall_days: int = 7
     flags: list[str] = field(default_factory=list)
     disagreements: frozenset[str] = frozenset()
+    cross_check: Optional[Facts] = None  # the heuristic's facts when the LLM-first facts were used
 
 
 def build_case(
@@ -83,19 +80,26 @@ def build_case(
     config: dict,
     flags: tuple[str, ...] | list[str] = (),
     disagreements: frozenset[str] = frozenset(),
+    cross_check: Optional[Facts] = None,
 ) -> Case:
     stall_days = int(config.get("STALL_DAYS", 7))
+    flags = list(flags)
+    category = categorize_dispute(order.dispute_reason)
+    if category == C.OTHER and facts.dispute_category not in (None, C.OTHER):
+        category = facts.dispute_category
+        flags.append("category_from_llm")
     return Case(
         order=order,
         tracking=tracking,
         facts=facts,
-        category=categorize_dispute(order.dispute_reason),
+        category=category,
         state=tracking_state(tracking, order.dispute_filed_date, stall_days),
         stall_age=stall_age_days(tracking, order.dispute_filed_date),
         label_address_delivery=delivered_to_label_address(tracking),
         stall_days=stall_days,
-        flags=list(flags),
+        flags=flags,
         disagreements=frozenset(disagreements),
+        cross_check=cross_check,
     )
 
 
@@ -125,7 +129,7 @@ class Trace:
 def quote(case: Case, name: str) -> str:
     fact = getattr(case.facts, name)
     when = fact.message_date.isoformat() if fact.message_date else "undated"
-    return f'[{when}] {_SPEAKER[name]}: "{fact.quote}"'
+    return f'[{when}] {FACT_SPEAKER[name].value.capitalize()}: "{fact.quote}"'
 
 
 def tracking_evidence(case: Case) -> str:
@@ -379,6 +383,34 @@ def _dedupe(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
+def _resolve_disagreement(case: Case, outcome: Outcome, disputed: list[str], trace: Trace) -> Outcome:
+    """Decide the case again on the heuristic's reading; escalate only if the two verdicts differ."""
+    facts = ", ".join(disputed)
+    if case.cross_check is None:
+        return Outcome(
+            ESCALATE, LOW, "R4-extractors",
+            f"The LLM and heuristic extractors disagree on {facts}; without that conflict this "
+            f"would be {outcome.verdict.value} under {outcome.rule_id}",
+            outcome.evidence,
+            flags=[*outcome.flags, "extractor_disagreement"],
+            missing_info=_dedupe([*outcome.missing_info, "human_read_of_chat"]),
+        )
+
+    other = evaluate(replace(case, facts=case.cross_check, disagreements=frozenset(), cross_check=None)).verdict
+    if other.verdict == outcome.verdict:
+        trace.notes.append("extractor_disagreement_no_effect")
+        return outcome
+    return Outcome(
+        ESCALATE, LOW, "R4-extractors",
+        f"The LLM and heuristic extractors disagree on {facts}: the LLM-first reading gives "
+        f"{outcome.verdict.value} under {outcome.rule_id}, the heuristic reading gives {other.verdict.value} "
+        f"under {other.rule_id}; a person should read the chat",
+        [*outcome.evidence, *other.evidence],
+        flags=[*outcome.flags, "extractor_disagreement"],
+        missing_info=_dedupe([*outcome.missing_info, *other.missing_info, "human_read_of_chat"]),
+    )
+
+
 def evaluate(case: Case) -> Decision:
     trace = Trace()
     outcome: Optional[Outcome] = None
@@ -391,16 +423,10 @@ def evaluate(case: Case) -> Decision:
 
     disputed = [n for n in trace.consulted if n in case.disagreements]
     if disputed:
-        outcome = Outcome(
-            ESCALATE, LOW, "R4-extractors",
-            f"The LLM and heuristic extractors disagree on {', '.join(disputed)}; without that conflict this "
-            f"would be {outcome.verdict.value} under {outcome.rule_id}",
-            outcome.evidence,
-            flags=[*outcome.flags, "extractor_disagreement"],
-            missing_info=_dedupe([*outcome.missing_info, "human_read_of_chat"]),
-        )
+        outcome = _resolve_disagreement(case, outcome, disputed, trace)
 
-    note_flags = [n for n in trace.notes if n in ("receipt_before_delivery", "receipt_timing_unverified", "settlement_reopened")]
+    note_flags = [n for n in trace.notes if n in ("receipt_before_delivery", "receipt_timing_unverified", "settlement_reopened",
+                                                    "extractor_disagreement_no_effect")]
     verdict = Verdict(
         order_id=case.order.order_id,
         verdict=outcome.verdict,

@@ -56,7 +56,7 @@ def test_facts_default_to_unknown_and_match_spec_fields():
     facts = Facts(order_id="X1")
     for name in FACT_FIELDS:
         assert getattr(facts, name).value == FactValue.UNKNOWN
-    spec_fields = set(Facts.model_fields) - {"order_id", "extractor"}
+    spec_fields = set(Facts.model_fields) - {"order_id", "extractor", "dispute_category"}
     assert spec_fields == set(FACT_FIELDS)
 
 

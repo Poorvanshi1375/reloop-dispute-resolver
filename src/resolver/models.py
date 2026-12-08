@@ -116,6 +116,21 @@ FACT_FIELDS: tuple[str, ...] = (
 )
 
 
+FACT_SPEAKER: dict[str, SpeakerRole] = {
+    name: SpeakerRole.SELLER
+    if name
+    in (
+        "seller_admits_error",
+        "seller_granted_full_refund",
+        "remedy_offered",
+        "seller_disputes_claim",
+        "address_change_confirmed",
+    )
+    else SpeakerRole.BUYER
+    for name in FACT_FIELDS
+}
+
+
 class Facts(BaseModel):
     """Common output contract of every extractor; rules never know which one ran."""
 
@@ -134,6 +149,8 @@ class Facts(BaseModel):
     address_change_confirmed: Fact = Field(default_factory=Fact)
     buyer_alleges_other_signer: Fact = Field(default_factory=Fact)
     extractor: str = "unknown"
+    # The LLM's reading of the dispute reason; used only when the keyword map finds no category.
+    dispute_category: Optional[DisputeCategory] = None
 
     def is_yes(self, name: str) -> bool:
         return getattr(self, name).value == FactValue.YES

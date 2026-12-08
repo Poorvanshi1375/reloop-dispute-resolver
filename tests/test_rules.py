@@ -8,6 +8,7 @@ from resolver.cli import resolve_dataset
 from resolver.extract_heuristic import extract_facts
 from resolver.history import apply_history
 from resolver.loaders import Dataset
+from resolver.merge import heuristic_only
 from resolver.models import ConfidenceLevel, Order, Tracking
 from resolver.rules import build_case, decide, evaluate
 
@@ -287,7 +288,7 @@ def test_one_failing_case_does_not_stop_the_run():
     def flaky(order, messages):
         if order.order_id == "N1":
             raise ValueError("bad chat")
-        return extract_facts(order, messages)
+        return heuristic_only(order, messages)
 
     result = resolve_dataset(data, CONFIG, flaky)
     failed, ok = result.verdicts

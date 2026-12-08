@@ -8,16 +8,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from .extract_heuristic import extract_facts
+from .extract_llm import LLMExtractor, llm_available
 from .history import DEFAULT_PATTERN_MIN, apply_history
 from .loaders import DataError, Dataset, load_case_json, load_config, load_dataset
+from .merge import CrossCheckedExtractor, Extraction, heuristic_only
 from .models import FACT_FIELDS, FactValue, Facts, Message, Order, Verdict
 from .report import write_outputs
 from .rules import Case, Decision, build_case, evaluate, processing_error, tracking_evidence
 
 log = logging.getLogger("resolver")
 
-Extractor = Callable[[Order, list[Message]], Facts]
+Extractor = Callable[[Order, list[Message]], Extraction]
 
 
 @dataclass
@@ -27,7 +28,7 @@ class Resolution:
     decisions: dict[str, Decision]
 
 
-def resolve_dataset(data: Dataset, config: dict, extractor: Extractor = extract_facts) -> Resolution:
+def resolve_dataset(data: Dataset, config: dict, extractor: Extractor = heuristic_only) -> Resolution:
     """Decide every order; one failing case becomes escalate + processing_error and the run continues."""
     cases: dict[str, Case] = {}
     decisions: dict[str, Decision] = {}
@@ -35,9 +36,15 @@ def resolve_dataset(data: Dataset, config: dict, extractor: Extractor = extract_
     for order_id in sorted(data.orders):
         order = data.orders[order_id]
         try:
-            facts = extractor(order, data.messages.get(order_id, []))
+            extraction = extractor(order, data.messages.get(order_id, []))
             case = build_case(
-                order, data.tracking.get(order_id), facts, config, data.issues.flags.get(order_id, [])
+                order,
+                data.tracking.get(order_id),
+                extraction.facts,
+                config,
+                [*data.issues.flags.get(order_id, []), *extraction.flags],
+                extraction.disagreements,
+                extraction.cross_check,
             )
             decision = evaluate(case)
         except Exception as exc:  # one bad case must never stop the run
@@ -60,9 +67,15 @@ def _config(path: Optional[str]) -> dict:
     return load_config(default if default.is_file() else None)
 
 
-def _extractor(mode: str) -> Extractor:
-    # LLM extraction arrives with extract_llm.py; until then every mode is the offline extractor.
-    return extract_facts
+def _extractor(mode: str, config: dict) -> Extractor:
+    """heuristic: offline only. llm: LLM cross-checked by the heuristic. auto: llm if a key is set."""
+    if mode == "heuristic" or (mode == "auto" and not llm_available()):
+        return heuristic_only
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        raise DataError("--extractor llm needs the anthropic package: pip install -e .[llm]") from None
+    return CrossCheckedExtractor(LLMExtractor.from_config(config))
 
 
 def _print_table(verdicts: list[Verdict]) -> None:
@@ -74,7 +87,7 @@ def _print_table(verdicts: list[Verdict]) -> None:
 def cmd_run(args) -> int:
     config = _config(args.config)
     data = load_dataset(args.data_dir, config)
-    result = resolve_dataset(data, config, _extractor(args.extractor))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config))
     paths = write_outputs(result.verdicts, args.out, data.issues.warnings)
     _print_table(result.verdicts)
     counts = {k: sum(1 for v in result.verdicts if v.verdict.value == k) for k in ("refund", "deny", "escalate")}
@@ -87,7 +100,7 @@ def cmd_case(args) -> int:
     config = _config(args.config)
     base = load_dataset(args.data_dir, config) if args.data_dir else None
     data, order_id = load_case_json(args.json, config, base)
-    result = resolve_dataset(data, config, _extractor(args.extractor))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config))
     verdict = next(v for v in result.verdicts if v.order_id == order_id)
     print(json.dumps(verdict.model_dump(mode="json"), indent=2, ensure_ascii=False))
     return 0
@@ -105,7 +118,7 @@ def _fact_line(name: str, facts: Facts) -> str:
 def cmd_explain(args) -> int:
     config = _config(args.config)
     data = load_dataset(args.data_dir, config)
-    result = resolve_dataset(data, config, _extractor(args.extractor))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config))
     order_id = args.order_id.strip().lstrip("#").upper()
     verdict = next((v for v in result.verdicts if v.order_id == order_id), None)
     if verdict is None:
@@ -133,6 +146,8 @@ def cmd_explain(args) -> int:
         print(f"\nFacts ({case.facts.extractor}):")
         for name in FACT_FIELDS:
             print(_fact_line(name, case.facts))
+        if case.disagreements:
+            print("Extractors disagree on: " + ", ".join(sorted(case.disagreements)))
         steps = result.decisions[order_id].trace.steps
         print("\nRule path: " + " -> ".join(steps) + "  (decided)")
 
@@ -152,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     def common(p, data_dir_required: bool):
         p.add_argument("--config", help="config.yaml (default: ./config.yaml if present)")
-        p.add_argument("--extractor", choices=("auto", "heuristic"), default="auto")
+        p.add_argument("--extractor", choices=("auto", "heuristic", "llm"), default="auto")
         if data_dir_required:
             p.add_argument("--data-dir", default="data/sample")
 

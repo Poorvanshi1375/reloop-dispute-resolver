@@ -1,0 +1,55 @@
+{
+  "dispute_category": "non_receipt",
+  "buyer_confirmed_receipt": {
+    "value": "yes",
+    "quote": "just got the camera, looks great!"
+  },
+  "receipt_names_item": {
+    "value": "yes",
+    "quote": "just got the camera"
+  },
+  "buyer_retracted_receipt": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_claims_non_receipt": {
+    "value": "yes",
+    "quote": "actually I never received this order"
+  },
+  "seller_admits_error": {
+    "value": "no",
+    "quote": ""
+  },
+  "seller_granted_full_refund": {
+    "value": "no",
+    "quote": ""
+  },
+  "remedy_offered": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_accepted_remedy": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "buyer_reopened_after_remedy": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "seller_disputes_claim": {
+    "value": "no",
+    "quote": ""
+  },
+  "address_change_requested": {
+    "value": "no",
+    "quote": ""
+  },
+  "address_change_confirmed": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_alleges_other_signer": {
+    "value": "no",
+    "quote": ""
+  }
+}

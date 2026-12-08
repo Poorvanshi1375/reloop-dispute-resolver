@@ -1,0 +1,55 @@
+{
+  "dispute_category": "wrong_item",
+  "buyer_confirmed_receipt": {
+    "value": "yes",
+    "quote": "got blue, ordered black"
+  },
+  "receipt_names_item": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_retracted_receipt": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_claims_non_receipt": {
+    "value": "no",
+    "quote": ""
+  },
+  "seller_admits_error": {
+    "value": "yes",
+    "quote": "a partial refund for the mix-up"
+  },
+  "seller_granted_full_refund": {
+    "value": "no",
+    "quote": ""
+  },
+  "remedy_offered": {
+    "value": "yes",
+    "quote": "want a partial refund for the mix-up or an exchange?"
+  },
+  "buyer_accepted_remedy": {
+    "value": "yes",
+    "quote": "partial refund is fine, thanks"
+  },
+  "buyer_reopened_after_remedy": {
+    "value": "no",
+    "quote": ""
+  },
+  "seller_disputes_claim": {
+    "value": "no",
+    "quote": ""
+  },
+  "address_change_requested": {
+    "value": "no",
+    "quote": ""
+  },
+  "address_change_confirmed": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_alleges_other_signer": {
+    "value": "no",
+    "quote": ""
+  }
+}

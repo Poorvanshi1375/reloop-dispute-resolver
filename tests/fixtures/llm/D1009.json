@@ -1,0 +1,55 @@
+{
+  "dispute_category": "non_receipt",
+  "buyer_confirmed_receipt": {
+    "value": "yes",
+    "quote": "oh never mind, found it!"
+  },
+  "receipt_names_item": {
+    "value": "no",
+    "quote": ""
+  },
+  "buyer_retracted_receipt": {
+    "value": "yes",
+    "quote": "I think I mixed this up with a different package"
+  },
+  "buyer_claims_non_receipt": {
+    "value": "yes",
+    "quote": "still don't see it"
+  },
+  "seller_admits_error": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "seller_granted_full_refund": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "remedy_offered": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "buyer_accepted_remedy": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "buyer_reopened_after_remedy": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "seller_disputes_claim": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "address_change_requested": {
+    "value": "no",
+    "quote": ""
+  },
+  "address_change_confirmed": {
+    "value": "unknown",
+    "quote": ""
+  },
+  "buyer_alleges_other_signer": {
+    "value": "no",
+    "quote": ""
+  }
+}

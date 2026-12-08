@@ -13,9 +13,10 @@ The full design spec is in docs/DESIGN.md (copy of the design doc). Follow it ex
 2. chat_parser.py  chat blocks -> ordered Message(date, speaker_role, text, raw)
 3. normalize.py    dispute category + tracking state enums
 4. extract_heuristic.py  regex/lexicon fact extractor (offline, first-class)
-5. extract_llm.py  Anthropic API fact extractor: JSON schema, temperature 0,
+5. extract_llm.py  Anthropic API fact extractor: JSON schema (structured output),
                    quote must be a verbatim substring or the fact becomes unknown,
-                   disk cache in .cache/ keyed on sha256(chat text + prompt version)
+                   disk cache in .cache/ keyed on sha256(chat text + prompt version).
+                   claude-opus-5-5 rejects `temperature`, so repeatability comes from the cache.
 6. merge.py        combine extractors; disagreement on a decisive fact -> flag
 7. history.py      buyer / seller / carrier pattern flags over all loaded cases
 8. rules.py        ordered steps: data gate, R5 settlement gate, R1, R2, R3, R4, R6 overlay

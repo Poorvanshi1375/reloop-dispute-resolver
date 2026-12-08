@@ -13,6 +13,8 @@ CONFIG = ROOT / "config.yaml"
 
 
 def run(*args):
+    if "--extractor" not in args:
+        args = (*args, "--extractor", "heuristic")
     return main([*args, "--config", str(CONFIG)])
 
 
