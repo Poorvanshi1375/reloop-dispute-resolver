@@ -6,7 +6,10 @@ DATE_DAYFIRST: true  # Read ambiguous dates like 05/01/2025 as 5 Jan (the spec's
 UNSIGNED_DELIVERY_CONFIRMS: false  # policy switch: count an unsigned drop-off (left at door) as confirmed delivery under Rule 3
 
 llm:
-  model: "claude-opus-5-5"
-  effort: "medium"  # this model takes no temperature setting; repeatability comes from the disk cache
-  max_tokens: 16000  # adaptive thinking counts toward this, so leave headroom above the short JSON answer
+  provider: "gemini"  # gemini (free tier, GEMINI_API_KEY) or anthropic (paid, ANTHROPIC_API_KEY)
+  models:
+    gemini: "gemini-3.8-flash"
+    anthropic: "claude-opus-5-5"
+  effort: "medium"  # Claude only; Claude Opus 5.5 takes no temperature, Gemini runs at temperature 0
+  max_tokens: 16000  # thinking counts toward this, so leave headroom above the short JSON answer
   cache_dir: ".cache"

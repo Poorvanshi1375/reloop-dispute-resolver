@@ -16,8 +16,10 @@ dependencies = [
 [project.optional-dependencies]
 # Pinned to the major version the LLM extractor was built and tested against.
 llm = ["anthropic>=0.116.0,<1"]
+gemini = ["google-genai>=3.8,<4"]
 dev = [
     "anthropic>=0.116.0,<1",
+    "google-genai>=3.8,<4",
     "httpx",
     "pytest>=7.0.0",
     "hypothesis>=6.0.0",

@@ -311,8 +311,8 @@ def test_llm_category_is_used_only_when_keywords_find_none():
 
 
 def test_auto_mode_picks_the_llm_only_with_a_credential(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     assert _extractor("auto", CONFIG) is heuristic_only
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     assert isinstance(_extractor("auto", CONFIG), CrossCheckedExtractor)

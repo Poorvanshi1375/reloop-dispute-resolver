@@ -25,8 +25,11 @@ The spec in that document fixed the architecture, the rule order, the expected v
 - Rehearsing five new disputes exposed two misreadings, a drop-off note in the signature field and an "arrived empty" claim. Both were fixed in general code, not for those cases.
 - The spec called for "temperature 0", but the model rejects that setting. Repeatable answers come from a disk cache instead.
 - A clean install into a fresh environment pulled a newer major version of the `anthropic` SDK, which broke the tests. It is now pinned to the major version the code was tested against.
+- The project budget allows no paid API, so a second provider was added: Google's free Gemini tier. Its SDK calls were checked against the installed SDK itself, not written from memory, because the documentation pages left key details out.
 
 ## Inside the tool
+
+**Which LLM:** Google Gemini on its free tier (`gemini-3.8-flash`) by default, or Claude if a paid key is available. Both providers get the same prompt and the same checks.
 
 **What the LLM is allowed to do:**
 - It only fills the same 13 facts the offline extractor produces, plus an optional guess at the dispute category (used only when the keyword map finds none).
@@ -36,4 +39,4 @@ The spec in that document fixed the architecture, the rule order, the expected v
 
 **What is and isn't proven:**
 - The offline mode reproduces all 20 expected verdicts with no network.
-- LLM mode is tested with a fake client and hand-written responses, but it has not yet been run against the live API.
+- LLM mode is tested for both providers with fake clients and hand-written responses, but it has not yet been run against a live API.

@@ -2,7 +2,7 @@
 
 Every "yes" must quote a message by the right speaker, verbatim, or it drops to "unknown".
 Responses are cached on disk keyed on a hash of the prompt inputs, so reruns are repeatable
-(the configured model does not accept a temperature setting).
+(Claude Opus 5.5 takes no temperature setting; Gemini runs at temperature 0).
 """
 
 import hashlib
@@ -30,7 +30,15 @@ from .models import (
 SOURCE = "llm"
 PROMPT_VERSION = "facts-v2"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-DEFAULTS = {"model": "claude-opus-5-5", "effort": "medium", "max_tokens": 16000, "cache_dir": ".cache"}
+PROVIDERS = ("anthropic", "gemini")
+DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "gemini": "gemini-3.8-flash"}
+DEFAULTS = {"provider": "anthropic", "effort": "medium", "max_tokens": 16000, "cache_dir": ".cache"}
+_CREDENTIALS = {"anthropic": ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"), "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY")}
+_PACKAGES = {"anthropic": "anthropic", "gemini": "google.genai"}
+_INSTALL = {"anthropic": "pip install -e .[llm]", "gemini": "pip install -e .[gemini]"}
+# Gemini finish reasons that mean the model declined or was stopped, not that it ran out of room.
+_GEMINI_DECLINED = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "LANGUAGE", "MODEL_ARMOR"}
+_GEMINI_RETRY_STATUS = [429, 500, 502, 503, 504]
 
 SYSTEM_PROMPT = """\
 You read the support chat for one disputed marketplace order and answer fixed questions about what \
@@ -113,7 +121,10 @@ class LLMAnswers(BaseModel):
     buyer_alleges_other_signer: FactAnswer
 
 
-def response_schema() -> dict:
+def response_schema(closed: bool = True) -> dict:
+    """The answer schema. closed=False leaves out additionalProperties, which not every provider documents;
+    extra keys are still rejected when the answer is validated."""
+    extra = {"additionalProperties": False} if closed else {}
     answer = {
         "type": "object",
         "properties": {
@@ -121,16 +132,11 @@ def response_schema() -> dict:
             "quote": {"type": "string"},
         },
         "required": ["value", "quote"],
-        "additionalProperties": False,
+        **extra,
     }
     properties = {"dispute_category": {"type": "string", "enum": [c.value for c in DisputeCategory]}}
     properties.update({name: answer for name in FACT_FIELDS})
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": list(properties),
-        "additionalProperties": False,
-    }
+    return {"type": "object", "properties": properties, "required": list(properties), **extra}
 
 
 def render_prompt(order: Order, messages: list[Message]) -> str:
@@ -160,15 +166,23 @@ def locate_quote(quote: str, messages: list[Message], role: SpeakerRole) -> Opti
     return next((m for m in messages if m.speaker_role == role and needle in _normalize(m.text)), None)
 
 
-def llm_available() -> bool:
-    """For --extractor auto: an API credential is in the environment and the SDK is installed."""
-    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+def llm_available(provider: str) -> bool:
+    """A credential for the provider is in the environment and its SDK is installed."""
+    if not any(os.environ.get(name) for name in _CREDENTIALS[provider]):
         return False
     try:
-        import anthropic  # noqa: F401
+        __import__(_PACKAGES[provider])
     except ImportError:
         return False
     return True
+
+
+def detect_provider(preferred: str) -> Optional[str]:
+    """For --extractor auto: the preferred provider if usable, else any other usable one, else None."""
+    for provider in (preferred, *[p for p in PROVIDERS if p != preferred]):
+        if llm_available(provider):
+            return provider
+    return None
 
 
 @dataclass
@@ -179,18 +193,27 @@ class LLMResult:
 
 @dataclass
 class LLMExtractor:
-    model: str = DEFAULTS["model"]
+    provider: str = DEFAULTS["provider"]
+    model: str = ""
     effort: str = DEFAULTS["effort"]
     max_tokens: int = DEFAULTS["max_tokens"]
     cache_dir: Optional[Path] = Path(DEFAULTS["cache_dir"])
     client: Any = None
 
+    def __post_init__(self):
+        if self.provider not in PROVIDERS:
+            raise ValueError(f"unknown LLM provider {self.provider!r}; use one of {', '.join(PROVIDERS)}")
+        self.model = self.model or DEFAULT_MODELS[self.provider]
+
     @classmethod
-    def from_config(cls, config: dict, client: Any = None) -> "LLMExtractor":
+    def from_config(cls, config: dict, client: Any = None, provider: Optional[str] = None) -> "LLMExtractor":
         settings = {**DEFAULTS, **(config.get("llm") or {})}
+        provider = provider or str(settings["provider"])
+        models = {**DEFAULT_MODELS, **(settings.get("models") or {})}
         cache_dir = settings.get("cache_dir")
         return cls(
-            model=str(settings["model"]),
+            provider=provider,
+            model=str(models.get(provider, "")),
             effort=str(settings["effort"]),
             max_tokens=int(settings["max_tokens"]),
             cache_dir=Path(cache_dir) if cache_dir else None,
@@ -199,7 +222,8 @@ class LLMExtractor:
 
     def cache_key(self, prompt: str) -> str:
         material = json.dumps(
-            {"version": PROMPT_VERSION, "model": self.model, "effort": self.effort, "prompt": prompt},
+            {"version": PROMPT_VERSION, "provider": self.provider, "model": self.model, "effort": self.effort,
+             "prompt": prompt},
             sort_keys=True,
         )
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
@@ -225,35 +249,42 @@ class LLMExtractor:
         return answers
 
     def _client(self):
-        if self.client is None:
-            try:
+        if self.client is not None:
+            return self.client
+        try:
+            if self.provider == "anthropic":
                 import anthropic
-            except ImportError as exc:
-                raise LLMError("the anthropic package is not installed (pip install -e .[llm])", fatal=True) from exc
-            self.client = anthropic.Anthropic()
+
+                self.client = anthropic.Anthropic()
+            else:
+                from google import genai
+                from google.genai import types
+
+                retry = types.HttpRetryOptions(
+                    attempts=5, initial_delay=2.0, max_delay=60.0, http_status_codes=_GEMINI_RETRY_STATUS
+                )
+                self.client = genai.Client(http_options=types.HttpOptions(timeout=120_000, retry_options=retry))
+        except ImportError as exc:
+            raise LLMError(f"the {self.provider} SDK is not installed ({_INSTALL[self.provider]})", fatal=True) from exc
         return self.client
 
     def _call(self, prompt: str) -> LLMAnswers:
         client = self._client()
+        send = self._send_anthropic if self.provider == "anthropic" else self._send_gemini
         problem = "no response"
         for _attempt in range(2):  # one retry on unusable output
-            response = self._request(client, prompt)
-            if response.stop_reason == "refusal":
-                details = getattr(response, "stop_details", None)
-                category = getattr(details, "category", None) if details else None
-                raise LLMError(f"the model declined the request (category: {category})")
-            text = next((b.text for b in response.content if b.type == "text"), "")
+            text, ending = send(client, prompt)
             try:
                 return LLMAnswers.model_validate_json(text)
             except ValidationError as exc:
-                problem = f"stop_reason={response.stop_reason}, {exc.error_count()} validation error(s)"
+                problem = f"{ending}, {exc.error_count()} validation error(s)"
         raise LLMError(f"the model returned unusable JSON twice ({problem})")
 
-    def _request(self, client, prompt: str):
+    def _send_anthropic(self, client, prompt: str) -> tuple[str, str]:
         import anthropic
 
         try:
-            return client.beta.messages.create(
+            response = client.beta.messages.create(
                 model=self.model,
                 max_tokens=self.max_tokens,
                 system=SYSTEM_PROMPT,
@@ -273,6 +304,47 @@ class LLMExtractor:
             raise LLMError(f"API error {exc.status_code}: {exc}") from exc
         except anthropic.APIConnectionError as exc:
             raise LLMError(f"cannot reach the API: {exc}") from exc
+
+        if response.stop_reason == "refusal":
+            details = getattr(response, "stop_details", None)
+            category = getattr(details, "category", None) if details else None
+            raise LLMError(f"the model declined the request (category: {category})")
+        text = next((b.text for b in response.content if b.type == "text"), "")
+        return text, f"stop_reason={response.stop_reason}"
+
+    def _send_gemini(self, client, prompt: str) -> tuple[str, str]:
+        import httpx
+        from google.genai import errors, types
+
+        config = types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            temperature=0,
+            max_output_tokens=self.max_tokens,
+            response_mime_type="application/json",
+            response_json_schema=response_schema(closed=False),
+        )
+        try:
+            response = client.models.generate_content(model=self.model, contents=prompt, config=config)
+        except errors.ClientError as exc:
+            # 400 is how Gemini reports a bad key or a rejected request; both repeat on every case.
+            fatal = exc.code in (400, 401, 403, 404)
+            label = "quota or rate limit reached after retries" if exc.code == 429 else f"API error {exc.code}"
+            raise LLMError(f"{label}: {exc.message}", fatal=fatal) from exc
+        except errors.APIError as exc:
+            raise LLMError(f"API error {exc.code}: {exc.message}") from exc
+        except httpx.HTTPError as exc:
+            raise LLMError(f"cannot reach the API: {exc}") from exc
+
+        feedback = getattr(response, "prompt_feedback", None)
+        blocked = getattr(feedback, "block_reason", None) if feedback else None
+        if blocked:
+            raise LLMError(f"the model blocked the prompt ({getattr(blocked, 'name', blocked)})")
+        candidates = getattr(response, "candidates", None) or []
+        reason = getattr(candidates[0], "finish_reason", None) if candidates else None
+        reason = getattr(reason, "name", reason)
+        if reason in _GEMINI_DECLINED:
+            raise LLMError(f"the model declined the request (finish_reason {reason})")
+        return response.text or "", f"finish_reason={reason}"
 
     def _to_facts(self, order: Order, messages: list[Message], answers: LLMAnswers) -> LLMResult:
         facts: dict[str, Fact] = {}

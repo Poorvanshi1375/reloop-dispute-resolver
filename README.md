@@ -18,8 +18,8 @@ Needs Python 3.11 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-python -m resolver run --data-dir data/sample --out outputs
+pip install -e .
+python -m resolver run --data-dir data/sample --out outputs --extractor heuristic
 ```
 
 The run prints one line per dispute and writes `outputs/verdicts.csv`, `outputs/verdicts.json` and
@@ -76,19 +76,35 @@ examples are in [data/examples/](data/examples/); `missing_tracking.json` shows 
 | Mode | Behaviour |
 | --- | --- |
 | `heuristic` | Offline lexicon and negation rules. No network, no key. Reproduces all 20 expected verdicts |
-| `llm` | Claude reads each chat into the same facts; the heuristic runs alongside as a cross-check |
-| `auto` (default) | `llm` if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set, otherwise `heuristic` |
+| `llm` | An LLM reads each chat into the same facts; the heuristic runs alongside as a cross-check |
+| `auto` (default) | `llm` with whichever provider has a key in the environment (the configured one first), otherwise `heuristic` |
+
+Two LLM providers are supported, and both send the same prompt, use the same answer schema and go through the same checks:
+
+| Provider | Key | Cost | Model (configurable) |
+| --- | --- | --- | --- |
+| `gemini` (configured default) | `GEMINI_API_KEY`, free from Google AI Studio | Free tier, with rate limits | `gemini-3.8-flash`, temperature 0 |
+| `anthropic` | `ANTHROPIC_API_KEY` from the Claude Console, or `ant auth login` | Paid per call | `claude-opus-5-5` |
+
+Pick one with `llm.provider` in `config.yaml` or `--llm-provider`. On Google's free tier, content you send may be
+used to improve Google's products (see the Gemini API terms); the paid tier excludes that.
 
 In LLM mode:
 - **Quotes are checked.** A "yes" fact whose quote is not found in a message from the right speaker becomes "unknown", flagged `llm_quote_unverified`.
 - **Disagreements are re-decided.** If the two extractors disagree on a fact the deciding rule used, the case is decided again on the heuristic's reading. It escalates (`R4-extractors`) only if the two verdicts differ, and the reason states both.
-- **Failures fall back.** If the API fails for a case, that case falls back to the heuristic with the flag `llm_error`.
-- **Answers are cached** in `.cache/`, so a rerun gives the same answer and costs nothing. The model takes no temperature setting, so the cache is what makes reruns repeatable.
+- **Failures fall back.** If the API fails or declines a case, that case falls back to the heuristic with the flag `llm_error`. A bad key stops further calls. Free-tier rate limits are retried with backoff.
+- **Answers are cached** in `.cache/`, kept apart per provider and model, so a rerun gives the same answer and makes no calls.
 
-To use it, sign in with `ant auth login` or set `ANTHROPIC_API_KEY`, then pass `--extractor llm` (with a
-sign-in profile and no key set, `auto` stays offline). Each uncached dispute is one paid API call.
-**LLM mode is covered by tests with a fake client but has not yet been run against the live API.**
-The `anthropic` SDK is pinned below 1.0, the major version this code was built and tested against.
+Run it with the free Gemini tier (PowerShell; use `export` on macOS or Linux):
+
+```powershell
+pip install -e ".[gemini]"
+$env:GEMINI_API_KEY = "your-key"      # set in your own terminal; never commit it
+python -m resolver run --data-dir data/sample --out outputs/llm_run --extractor llm
+```
+
+**LLM mode is covered by tests with fake clients but has not yet been run against a live API.**
+Each SDK is pinned to the major version it was built and tested against.
 
 ## Configuration
 
@@ -100,7 +116,8 @@ The `anthropic` SDK is pinned below 1.0, the major version this code was built a
 | `PATTERN_MIN` | 3 | Disputes needed before Rule 6 flags a buyer, seller or carrier pattern |
 | `DATE_DAYFIRST` | true | Read `05/01/2025` as 5 January; set false for US month-first dates |
 | `UNSIGNED_DELIVERY_CONFIRMS` | false | Policy switch: count an unsigned drop-off ("left at door") as confirmed delivery under Rule 3. On the sample it turns D1003, D1008, D1013 and D1017 into denies |
-| `llm.model`, `llm.effort`, `llm.max_tokens`, `llm.cache_dir` | `claude-opus-5-5`, `medium`, 16000, `.cache` | LLM settings |
+| `llm.provider` | `gemini` | Which LLM `--extractor llm` uses |
+| `llm.models`, `llm.effort`, `llm.max_tokens`, `llm.cache_dir` | `gemini-3.8-flash` / `claude-opus-5-5`, `medium` (Claude only), 16000, `.cache` | LLM settings |
 
 ## How a verdict is made
 
@@ -118,14 +135,15 @@ The `anthropic` SDK is pinned below 1.0, the major version this code was built a
 ## Tests
 
 ```bash
+pip install -e ".[dev]"     # adds pytest, hypothesis and both LLM SDKs for their tests
 pytest -q
 ```
 
-There are 373 tests, none of which needs a network or key:
+There are 393 tests, none of which needs a network or key:
 - the 20 expected verdicts
 - the 22 adversarial cases from the spec, in `tests/fixtures/adversarial/`
 - format-drift fixtures
-- LLM-mode tests with a fake client
+- LLM-mode tests for both providers with fake clients
 - hypothesis property tests
 - a cross-process determinism test
 - a check that no order IDs, handles, items, carriers or sample chat sentences are written into the source

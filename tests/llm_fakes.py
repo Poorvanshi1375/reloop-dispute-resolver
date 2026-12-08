@@ -39,5 +39,27 @@ def answers_from(facts, category="non_receipt", overrides=None):
     return json.dumps(data)
 
 
-def make_extractor(reply, cache_dir=None):
-    return LLMExtractor(cache_dir=cache_dir, client=FakeClient(reply))
+def gemini_response(text, finish="STOP", block=None):
+    feedback = SimpleNamespace(block_reason=SimpleNamespace(name=block)) if block else None
+    return SimpleNamespace(
+        text=text, candidates=[SimpleNamespace(finish_reason=SimpleNamespace(name=finish))], prompt_feedback=feedback
+    )
+
+
+class FakeGeminiClient:
+    """Stands in for google.genai.Client(); `reply(prompt)` returns JSON text, a response, or raises."""
+
+    def __init__(self, reply):
+        self.reply = reply
+        self.calls = []
+        self.models = SimpleNamespace(generate_content=self._generate)
+
+    def _generate(self, *, model, contents, config):
+        self.calls.append({"model": model, "contents": contents, "config": config})
+        result = self.reply(contents)
+        return result if isinstance(result, SimpleNamespace) else gemini_response(result)
+
+
+def make_extractor(reply, cache_dir=None, provider="anthropic"):
+    client = FakeClient(reply) if provider == "anthropic" else FakeGeminiClient(reply)
+    return LLMExtractor(provider=provider, cache_dir=cache_dir, client=client)

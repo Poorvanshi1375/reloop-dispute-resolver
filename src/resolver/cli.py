@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from .extract_llm import LLMExtractor, llm_available
+from .extract_llm import PROVIDERS, LLMExtractor, detect_provider
 from .history import DEFAULT_PATTERN_MIN, apply_history
 from .loaders import DataError, Dataset, load_case_json, load_config, load_dataset
 from .merge import CrossCheckedExtractor, Extraction, heuristic_only
@@ -67,15 +67,19 @@ def _config(path: Optional[str]) -> dict:
     return load_config(default if default.is_file() else None)
 
 
-def _extractor(mode: str, config: dict) -> Extractor:
-    """heuristic: offline only. llm: LLM cross-checked by the heuristic. auto: llm if a key is set."""
-    if mode == "heuristic" or (mode == "auto" and not llm_available()):
+def _extractor(mode: str, config: dict, provider: Optional[str] = None) -> Extractor:
+    """heuristic: offline only. llm: LLM cross-checked by the heuristic. auto: llm if any provider has a key."""
+    if mode == "heuristic":
         return heuristic_only
-    try:
-        import anthropic  # noqa: F401
-    except ImportError:
-        raise DataError("--extractor llm needs the anthropic package: pip install -e .[llm]") from None
-    return CrossCheckedExtractor(LLMExtractor.from_config(config))
+    preferred = provider or str((config.get("llm") or {}).get("provider", "anthropic"))
+    if preferred not in PROVIDERS:
+        raise DataError(f"unknown LLM provider {preferred!r}; use one of {', '.join(PROVIDERS)}")
+    if mode == "auto":
+        found = detect_provider(preferred)
+        if found is None:
+            return heuristic_only
+        return CrossCheckedExtractor(LLMExtractor.from_config(config, provider=found))
+    return CrossCheckedExtractor(LLMExtractor.from_config(config, provider=preferred))
 
 
 def _print_table(verdicts: list[Verdict]) -> None:
@@ -87,7 +91,7 @@ def _print_table(verdicts: list[Verdict]) -> None:
 def cmd_run(args) -> int:
     config = _config(args.config)
     data = load_dataset(args.data_dir, config)
-    result = resolve_dataset(data, config, _extractor(args.extractor, config))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config, args.llm_provider))
     paths = write_outputs(result.verdicts, args.out, data.issues.warnings)
     _print_table(result.verdicts)
     counts = {k: sum(1 for v in result.verdicts if v.verdict.value == k) for k in ("refund", "deny", "escalate")}
@@ -100,7 +104,7 @@ def cmd_case(args) -> int:
     config = _config(args.config)
     base = load_dataset(args.data_dir, config) if args.data_dir else None
     data, order_id = load_case_json(args.json, config, base)
-    result = resolve_dataset(data, config, _extractor(args.extractor, config))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config, args.llm_provider))
     verdict = next(v for v in result.verdicts if v.order_id == order_id)
     print(json.dumps(verdict.model_dump(mode="json"), indent=2, ensure_ascii=False))
     return 0
@@ -118,7 +122,7 @@ def _fact_line(name: str, facts: Facts) -> str:
 def cmd_explain(args) -> int:
     config = _config(args.config)
     data = load_dataset(args.data_dir, config)
-    result = resolve_dataset(data, config, _extractor(args.extractor, config))
+    result = resolve_dataset(data, config, _extractor(args.extractor, config, args.llm_provider))
     order_id = args.order_id.strip().lstrip("#").upper()
     verdict = next((v for v in result.verdicts if v.order_id == order_id), None)
     if verdict is None:
@@ -168,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     def common(p, data_dir_required: bool):
         p.add_argument("--config", help="config.yaml (default: ./config.yaml if present)")
         p.add_argument("--extractor", choices=("auto", "heuristic", "llm"), default="auto")
+        p.add_argument("--llm-provider", choices=PROVIDERS, help="override llm.provider in the config")
         if data_dir_required:
             p.add_argument("--data-dir", default="data/sample")
 
