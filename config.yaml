@@ -1,72 +1,11 @@
-# ReLoop Dispute Resolver Configuration
+# ReLoop Dispute Resolver configuration
 
-# Thresholds for tracking and pattern detection
-STALL_DAYS: 7  # Days without scan before package is considered stalled
-PATTERN_MIN: 3  # Minimum occurrences to flag a buyer/seller/carrier pattern
+STALL_DAYS: 7  # In Transit with no scan for at least this many days before the dispute date counts as stalled (lost)
+PATTERN_MIN: 3  # Disputes needed before Rule 6 flags a buyer / seller / carrier pattern
 DATE_DAYFIRST: true  # Read ambiguous dates like 05/01/2025 as 5 Jan (the spec's example); set false for US month-first
 
-# LLM Configuration
 llm:
   model: "claude-opus-5-5"
   temperature: 0
   max_tokens: 2000
   cache_dir: ".cache"
-
-# Dispute category mappings
-dispute_categories:
-  non_receipt:
-    - "never received"
-    - "not delivered"
-    - "package missing"
-    - "not received"
-    - "nhi mila"
-  not_shipped:
-    - "seller unresponsive"
-    - "never shipped"
-    - "no tracking movement"
-  wrong_item:
-    - "wrong item"
-    - "wrong size"
-    - "wrong colour"
-    - "wrong color"
-    - "wrong variant"
-  damaged:
-    - "damaged"
-    - "broken"
-    - "defective"
-    - "doesn't work"
-    - "does not power on"
-    - "stopped working"
-  not_as_described:
-    - "not as described"
-    - "condition worse"
-    - "quality issues"
-  counterfeit:
-    - "counterfeit"
-    - "fake"
-    - "not authentic"
-  other: []
-
-# Tracking status mappings
-tracking_statuses:
-  never_shipped:
-    - "label created"
-    - "in preparation"
-  lost:
-    - "lost"
-    - "returned to sender"
-    - "rts"
-  in_transit:
-    - "in transit"
-    - "out for delivery"
-  delivered:
-    - "delivered"
-  exception:
-    - "exception"
-    - "failed"
-
-# Output configuration
-output:
-  format: "csv"
-  include_evidence: true
-  include_flags: true
