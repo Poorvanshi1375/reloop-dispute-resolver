@@ -173,3 +173,28 @@ def test_sample_categories_and_states():
     assert stall_age_days(data.tracking["D1005"], data.orders["D1005"].dispute_filed_date) == 2
     label_address = [oid for oid, t in data.tracking.items() if delivered_to_label_address(t)]
     assert label_address == ["D1015"]
+
+
+@pytest.mark.parametrize(
+    "signer, handle, expected",
+    [
+        ("S.KAPOOR", "sam_k", "match"),
+        ("O.DAVIS", "owen_d", "match"),
+        ("D.W.", "derek_w", "match"),
+        ("L.C.", "liang_c", "match"),
+        ("S.KAPOOR", "skapoor", "match"),
+        ("KAPOOR", "sam_kapoor", "match"),
+        ("J.SMITH", "priya_s", "mismatch"),
+        ("M.JONES", "sam_k", "mismatch"),
+        ("S.JONES", "sam_k", "unclear"),
+        ("J.KAPOOR", "sam_kapoor", "unclear"),
+        ("KAPOOR", "sam_k", "unclear"),
+        ("FRONT DESK", "sam_k", "unclear"),
+        ("S.KAPOOR", "unknown", "unclear"),
+        ("", "sam_k", "unclear"),
+    ],
+)
+def test_signature_match(signer, handle, expected):
+    from resolver.normalize import signature_match
+
+    assert signature_match(signer, handle) == expected

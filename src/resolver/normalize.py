@@ -138,6 +138,39 @@ def tracking_state(
     return TrackingState.UNKNOWN
 
 
+SIGNATURE_MATCH, SIGNATURE_MISMATCH, SIGNATURE_UNCLEAR = "match", "mismatch", "unclear"
+_GENERIC_SIGNERS = frozenset(
+    "recipient resident occupant front desk frontdesk mailroom reception concierge neighbor neighbour staff "
+    "building office manager security".split()
+)
+
+
+def signature_match(signed_by: Optional[str], buyer_handle: Optional[str]) -> str:
+    """Weak check of a carrier signature against the buyer handle: match, mismatch or unclear.
+
+    Compares the signer's first initial with the handle's first part, and the signer's surname (or its
+    initial) with the rest of the handle. Never treated as proof of identity.
+    """
+    signer = [p for p in re.split(r"[^a-z]+", (signed_by or "").lower()) if p]
+    handle = [p for p in re.split(r"[^a-z]+", (buyer_handle or "").lower()) if p]
+    if not signer or not handle or buyer_handle == "unknown" or _GENERIC_SIGNERS.intersection(signer):
+        return SIGNATURE_UNCLEAR
+
+    joined = "".join(handle)
+    first, last = signer[0], (signer[-1] if len(signer) > 1 else None)
+    if last is None:
+        return SIGNATURE_MATCH if len(first) >= 3 and first in joined else SIGNATURE_UNCLEAR
+
+    first_ok = first[0] == handle[0][0]
+    surname_in_handle = len(last) >= 3 and last in joined
+    surname_initial_ok = len(handle) > 1 and last[0] == handle[1][0]
+    if first_ok and (surname_initial_ok or surname_in_handle):
+        return SIGNATURE_MATCH
+    if not first_ok and not surname_in_handle:
+        return SIGNATURE_MISMATCH
+    return SIGNATURE_UNCLEAR
+
+
 def delivered_to_label_address(tracking: Optional[Tracking]) -> bool:
     """True when the carrier says it delivered to the address printed at ship time, not a later one."""
     if tracking is None:

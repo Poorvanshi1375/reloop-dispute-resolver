@@ -234,3 +234,44 @@ def test_load_config_defaults_and_file(tmp_path):
     assert config["STALL_DAYS"] == 10
     assert config["PATTERN_MIN"] == 3
     assert load_config(ROOT / "config.yaml")["DATE_DAYFIRST"] is True
+
+
+def test_ship_date_column_is_optional_and_aliased(tmp_path):
+    path = tmp_path / "tracking.csv"
+    path.write_text("order_id,status,Shipped On\nA1,Delivered,2025-02-01\nA2,Delivered,\n", encoding="utf-8")
+    tracking = load_tracking(path)
+    assert tracking["A1"].ship_date == dt.date(2025, 2, 1)
+    assert tracking["A2"].ship_date is None
+
+
+def test_case_json_with_aliases_and_headerless_chat(tmp_path):
+    import json
+
+    from resolver.loaders import load_case_json
+
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({
+        "order": {"orderId": "x9", "buyer": "amy_b", "seller": "shop", "price": 30, "reason": "Never received"},
+        "tracking": {"order_id": "OTHER", "status": "Delivered", "signature_required": True},
+        "chat": "[2025-03-01] amy_b: still nothing\nshop: checking",
+    }), encoding="utf-8")
+    data, order_id = load_case_json(path)
+    assert order_id == "X9"
+    assert data.orders["X9"].price_usd == 30.0
+    assert data.tracking["X9"].order_id == "X9"
+    assert data.tracking["X9"].signature_required is True
+    assert [m.speaker_role.value for m in data.messages["X9"]] == ["buyer", "seller"]
+
+
+def test_case_json_joins_a_base_dataset_without_mutating_it(tmp_path):
+    import json
+
+    from resolver.loaders import load_case_json
+
+    base = load_dataset(SAMPLE)
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"order": {"order_id": "Z1"}, "tracking": None, "chat": []}), encoding="utf-8")
+    data, order_id = load_case_json(path, base=base)
+    assert len(data.orders) == 21 and "Z1" not in base.orders
+    assert data.messages["Z1"] == []
+    assert "Z1" not in data.tracking

@@ -79,6 +79,7 @@ class Tracking(BaseModel):
     last_scan_location: Optional[str] = None
     delivered_date: Optional[dt.date] = None
     delivery_notes: Optional[str] = None
+    ship_date: Optional[dt.date] = None  # optional column; resolves the Rule 1 address-change timing
 
 
 class Message(BaseModel):
