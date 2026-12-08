@@ -1,0 +1,3 @@
+# Fixture bytes (CRLF, BOM) are part of what the tests check.
+tests/fixtures/** -text
+data/** -text

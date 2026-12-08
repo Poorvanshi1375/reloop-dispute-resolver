@@ -1,0 +1,8 @@
+ORDER_ID,Carrier,Signature Required,Signed By,Status,Last Scan Date,Delivered Date,Notes,extra_col
+T2001,ParcelEx,Y,,delivered,2025-01-05,2025-01-05,left at door,x
+T2002,NewCarrier,true,J.SMITH,DELIVERED,05/01/2025,05/01/2025,signed at desk,
+T2003,SwiftShip,0,,In Transit,Jan 3 2025,,,
+T2004,SwiftShip,maybe,,,,,,
+T2003,SwiftShip,No,,Delivered,2025-01-09,2025-01-09,left at door,
+T2005,ParcelEx,1,,Label Created,2025-01-02,,,
+T2005,ParcelEx,1,,Lost,2025-01-01,,,

@@ -1,0 +1,32 @@
+Exported from support tool, page 1
+
+=== T2001 ===
+[2025-01-05] Buyer: just got it
+[2025-01-06] Seller: great
+
+--- T2002 ---
+[05/01/2025] buyer_two: this lamp is the wrong one,
+it is a floor lamp not a desk lamp
+[2025-01-06] seller_two: sorry about that
+Support: we are looking into it
+
+Order T2003:
+Buyer: no dates on these lines
+Seller: still no dates
+Order arrived: this is not a header
+System: automated reminder sent
+
+#T2004
+
+=== Order T2005 ===
+[2025-01-09] Buyer: second message by date
+[2025-01-08] Seller: first message by date
+[Jan 10 2025] BUYER: third
+[2025-01-10 14:32] Buyer: tracking: says delivered
+[10:45] Seller (seller_one): time only, no date
+
+=== T9999 ===
+[2025-01-05] Buyer: order not in orders.csv
+
+=== T2001 ===
+[2025-01-07] Buyer: a later block for the same order

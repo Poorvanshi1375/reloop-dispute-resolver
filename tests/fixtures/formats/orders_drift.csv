@@ -1,0 +1,9 @@
+﻿Order ID,Buyer Handle ,sellerHandle,Item,Price (USD),Dispute Reason,Dispute Filed Date,internal_notes
+T2001,buyer_one,seller_one,Blue Kettle,$95,Never received,2025-01-05,vip
+ T2002 , buyer_two ,seller_two,Desk Lamp,95.00,Wrong item received,05/01/2025,
+T2003,buyer_three,seller_one,Tea Set,"1,200.50",Damaged on arrival,Jan 5 2025,
+t2004,buyer_four,seller_two,Mug,,Changed my mind,not a date,
+,ghost,seller_x,Thing,10,Never received,2025-01-05,
+T2005,buyer_five,seller_one,Desk Fan,USD 40,Never received,2025/01/08,
+
+T2001,dup_buyer,dup_seller,Other,1,Other,2025-01-01,

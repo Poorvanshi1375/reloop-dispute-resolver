@@ -1,0 +1,4 @@
+"""ReLoop Dispute Resolver - Deterministic dispute resolution tool."""
+
+__version__ = "0.1.0"
+__author__ = "Sutriva Labs"
