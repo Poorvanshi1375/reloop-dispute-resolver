@@ -55,3 +55,15 @@ def test_history_raises_priority_only_on_escalations(verdicts):
         patterned = {"buyer_pattern", "carrier_pattern", "seller_pattern"} & set(verdict.flags)
         expected = "high" if patterned and verdict.verdict.value == "escalate" else "normal"
         assert verdict.review_priority.value == expected, verdict.order_id
+
+
+def test_unsigned_delivery_policy_switch_flips_exactly_the_four_pattern_cases(verdicts):
+    config = {**load_config(ROOT / "config.yaml"), "UNSIGNED_DELIVERY_CONFIRMS": True}
+    switched = {v.order_id: v for v in resolve_dataset(load_dataset(ROOT / "data" / "sample", config), config).verdicts}
+    flipped = sorted(o for o in verdicts if switched[o].verdict != verdicts[o].verdict)
+    assert flipped == ["D1003", "D1008", "D1013", "D1017"]
+    for order_id in flipped:
+        assert (switched[order_id].verdict.value, switched[order_id].confidence.value) == ("deny", "medium")
+        assert "policy:unsigned_delivery_confirms" in switched[order_id].flags
+    assert switched["D1009"].rule_id == "R3-conflict"
+    assert switched["D1015"].rule_id == "R1-address"

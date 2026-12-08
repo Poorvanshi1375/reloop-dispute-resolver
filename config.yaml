@@ -3,6 +3,7 @@
 STALL_DAYS: 7  # In Transit with no scan for at least this many days before the dispute date counts as stalled (lost)
 PATTERN_MIN: 3  # Disputes needed before Rule 6 flags a buyer / seller / carrier pattern
 DATE_DAYFIRST: true  # Read ambiguous dates like 05/01/2025 as 5 Jan (the spec's example); set false for US month-first
+UNSIGNED_DELIVERY_CONFIRMS: false  # policy switch: count an unsigned drop-off (left at door) as confirmed delivery under Rule 3
 
 llm:
   model: "claude-opus-5-5"

@@ -99,6 +99,7 @@ The `anthropic` SDK is pinned below 1.0, the major version this code was built a
 | `STALL_DAYS` | 7 | In Transit with no scan for this many days before the dispute date counts as lost |
 | `PATTERN_MIN` | 3 | Disputes needed before Rule 6 flags a buyer, seller or carrier pattern |
 | `DATE_DAYFIRST` | true | Read `05/01/2025` as 5 January; set false for US month-first dates |
+| `UNSIGNED_DELIVERY_CONFIRMS` | false | Policy switch: count an unsigned drop-off ("left at door") as confirmed delivery under Rule 3. On the sample it turns D1003, D1008, D1013 and D1017 into denies |
 | `llm.model`, `llm.effort`, `llm.max_tokens`, `llm.cache_dir` | `claude-opus-5-5`, `medium`, 16000, `.cache` | LLM settings |
 
 ## How a verdict is made
@@ -120,7 +121,7 @@ The `anthropic` SDK is pinned below 1.0, the major version this code was built a
 pytest -q
 ```
 
-There are 372 tests, none of which needs a network or key:
+There are 373 tests, none of which needs a network or key:
 - the 20 expected verdicts
 - the 22 adversarial cases from the spec, in `tests/fixtures/adversarial/`
 - format-drift fixtures

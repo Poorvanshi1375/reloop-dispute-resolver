@@ -170,7 +170,7 @@
       "verdict": "deny",
       "confidence": "medium",
       "rule_id": "R3",
-      "reason": "Carrier recorded a signature (S.KAPOOR) consistent with the buyer handle sam_k; the buyer says someone else signed, which the initials do not support but cannot rule out",
+      "reason": "Carrier recorded a signature (S.KAPOOR) consistent with the buyer handle sam_k; the buyer says someone else signed, and matching initials argue against that but cannot rule it out",
       "evidence": [
         "tracking (ParcelEx): Delivered, delivered 2025-01-19, signed by S.KAPOOR, notes 'signed by recipient'",
         "[2025-01-21] Buyer: \"I never got this, someone else must have signed for it\""

@@ -18,7 +18,7 @@ from .values import canonical_order_id, clean, parse_bool, parse_date, parse_pri
 
 log = logging.getLogger(__name__)
 
-DEFAULT_CONFIG = {"STALL_DAYS": 7, "PATTERN_MIN": 3, "DATE_DAYFIRST": True}
+DEFAULT_CONFIG = {"STALL_DAYS": 7, "PATTERN_MIN": 3, "DATE_DAYFIRST": True, "UNSIGNED_DELIVERY_CONFIRMS": False}
 
 ORDER_FIELDS = (
     "order_id",

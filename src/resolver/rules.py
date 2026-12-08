@@ -69,6 +69,7 @@ class Case:
     stall_age: Optional[int]
     label_address_delivery: bool
     stall_days: int = 7
+    unsigned_confirms: bool = False  # policy switch UNSIGNED_DELIVERY_CONFIRMS
     flags: list[str] = field(default_factory=list)
     disagreements: frozenset[str] = frozenset()
     cross_check: Optional[Facts] = None  # the heuristic's facts when the LLM-first facts were used
@@ -98,6 +99,7 @@ def build_case(
         stall_age=stall_age_days(tracking, order.dispute_filed_date),
         label_address_delivery=delivered_to_label_address(tracking),
         stall_days=stall_days,
+        unsigned_confirms=bool(config.get("UNSIGNED_DELIVERY_CONFIRMS", False)),
         flags=flags,
         disagreements=frozenset(disagreements),
         cross_check=cross_check,
@@ -282,6 +284,14 @@ def delivery_confirmed(case: Case, trace: Trace) -> Optional[Outcome]:
             )
         trace.notes.append("receipt_before_delivery" if timing == "before" else "receipt_timing_unverified")
 
+    if case.state == S.DELIVERED_UNSIGNED and case.unsigned_confirms:
+        return Outcome(
+            DENY, MEDIUM, "R3",
+            "Carrier shows delivered without a signature, which the UNSIGNED_DELIVERY_CONFIRMS policy setting "
+            "treats as confirmed delivery",
+            [tracking_evidence(case), *_quotes(case, CLAIM)],
+            flags=["policy:unsigned_delivery_confirms"],
+        )
     if case.state != S.DELIVERED_SIGNED:
         return None
     signer, handle = case.tracking.signed_by, case.order.buyer_handle
@@ -290,7 +300,7 @@ def delivery_confirmed(case: Case, trace: Trace) -> Optional[Outcome]:
         alleges = f.is_yes(OTHER_SIGNER)
         reason = f"Carrier recorded a signature ({signer}) consistent with the buyer handle {handle}"
         if alleges:
-            reason += "; the buyer says someone else signed, which the initials do not support but cannot rule out"
+            reason += "; the buyer says someone else signed, and matching initials argue against that but cannot rule it out"
         return Outcome(
             DENY, confidence.signature_deny(alleges), "R3", reason,
             [tracking_evidence(case), *_quotes(case, OTHER_SIGNER, CLAIM)],
