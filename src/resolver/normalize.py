@@ -55,7 +55,8 @@ _CATEGORY_PATTERNS: tuple[tuple[DisputeCategory, tuple[str, ...]], ...] = (
         DisputeCategory.NOT_AS_DESCRIBED,
         (r"as described", r"as pictured", r"as listed", r"\bcondition\b", r"worse than", r"misrepresent",
          r"different from (?:the )?(?:listing|description|photos?)", r"\bused\b", r"scratch", r"stain",
-         r"missing (?:parts|pieces|accessories)", r"incomplete"),
+         r"missing (?:parts|pieces|accessories)", r"incomplete",
+         r"\bempty\b", r"nothing (?:was )?inside", r"(?:missing|no) (?:contents|item) (?:in|from|inside)"),
     ),
 )
 
@@ -101,6 +102,22 @@ def stall_age_days(tracking: Optional[Tracking], dispute_filed_date: Optional[dt
     return (dispute_filed_date - tracking.last_scan_date).days
 
 
+# A signature field that records how the parcel was left, not who signed, is not a signature.
+_DROP_OFF_NOTE = re.compile(
+    r"\b(?:left|door|porch|mailbox|letterbox|safe ?place|garage|locker|doorstep|no signature|unsigned|"
+    r"contactless|not required|signature waived)\b",
+    re.IGNORECASE,
+)
+
+
+def real_signer(tracking: Optional[Tracking]) -> Optional[str]:
+    if tracking is None or not tracking.signed_by or not tracking.signed_by.strip():
+        return None
+    if _DROP_OFF_NOTE.search(tracking.signed_by):
+        return None
+    return tracking.signed_by.strip()
+
+
 def _is_delivered(status: str) -> bool:
     return bool(re.search(_DELIVERED, status)) and not re.search(_NOT_DELIVERED, status)
 
@@ -121,7 +138,7 @@ def tracking_state(
         combined = f"{status} {notes}"
         if _any(_MISDELIVERED, combined) and not _any(_CONSENTED, combined):
             return TrackingState.MISDELIVERED
-        if tracking.signed_by and tracking.signed_by.strip():
+        if real_signer(tracking):
             return TrackingState.DELIVERED_SIGNED
         return TrackingState.DELIVERED_UNSIGNED
 

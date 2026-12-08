@@ -52,6 +52,7 @@ RECEIPT = _compile(
     r"\blove (?:it|the|this|these|them|my)\b",
     r"\blooks? (?:great|good|amazing|perfect|awesome)\b",
     r"\bworks? (?:great|perfectly|fine|well)\b",
+    r"\bfits? (?:perfectly|great|well|nicely)\b",
 )
 _ACKNOWLEDGEMENT = re.compile(r"(?:(?:ok|okay|alright|ah|oh|ahh)\s+)?got it")
 RECEIPT_VERBS = _compile(
@@ -100,6 +101,9 @@ SELLER_DISPUTES = _compile(
     r"\b(?:was|were|it's|its|is) (?:fine|perfect|working|intact|undamaged|in (?:perfect|great|good) "
     r"(?:condition|shape))\b.{0,30}\b(?:when|before) (?:i |we |it )?(?:shipped|sent|packed|mailed|posted|checked|left)",
     r"\bchecked it before (?:shipping|sending)\b",
+    r"\b(?:definitely|certainly|was) (?:in there|in the box|inside|packed|included)\b.{0,30}\b(?:when|before) "
+    r"(?:it|i|we) (?:left|shipped|sent|sealed)",
+    r"\bi packed it (?:myself|personally)\b",
     r"\b(?:believe|know|sure|guarantee) (?:that )?(?:it'?s|it is|this is) (?:genuine|authentic|real|legit)\b",
     r"\b(?:it'?s|it is|this is) (?:100% )?(?:genuine|authentic|legit)\b",
     r"\btracking (?:shows|says|confirms|showed) (?:it (?:was |as )?delivered|delivered|a signature|signed)",

@@ -24,6 +24,7 @@ from .normalize import (
     SIGNATURE_MISMATCH,
     categorize_dispute,
     delivered_to_label_address,
+    real_signer,
     signature_match,
     stall_age_days,
     tracking_state,
@@ -141,7 +142,13 @@ def tracking_evidence(case: Case) -> str:
         parts.append(f"delivered {t.delivered_date.isoformat()}")
     elif t.last_scan_date:
         parts.append(f"last scan {t.last_scan_date.isoformat()}")
-    parts.append(f"signed by {t.signed_by}" if t.signed_by else "no signature")
+    signer = real_signer(t)
+    if signer:
+        parts.append(f"signed by {signer}")
+    elif t.signed_by:
+        parts.append(f"no signature (signature field reads '{t.signed_by}')")
+    else:
+        parts.append("no signature")
     if t.delivery_notes:
         parts.append(f"notes '{t.delivery_notes}'")
     return f"tracking ({t.carrier}): " + ", ".join(parts)
@@ -182,7 +189,7 @@ def settlement_gate(case: Case, trace: Trace) -> Optional[Outcome]:
         ]
         return Outcome(
             DENY, MEDIUM, "R5",
-            "Buyer accepted the seller's remedy in chat (partial refund or exchange); "
+            "Buyer accepted the remedy the seller offered in chat (quoted below); "
             "no refund beyond what was already agreed",
             _quotes(case, OFFER, ACCEPTED),
             flags=conflicts,

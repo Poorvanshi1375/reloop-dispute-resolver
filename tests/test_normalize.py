@@ -198,3 +198,17 @@ def test_signature_match(signer, handle, expected):
     from resolver.normalize import signature_match
 
     assert signature_match(signer, handle) == expected
+
+
+@pytest.mark.parametrize("signed_by", ["LEFT AT DOOR", "left in mailbox", "No signature", "SAFE PLACE"])
+def test_drop_off_note_in_signature_field_is_not_a_signature(signed_by):
+    from resolver.normalize import real_signer
+
+    tracking = _tracking("Delivered", signed_by=signed_by)
+    assert real_signer(tracking) is None
+    assert tracking_state(tracking, FILED) == S.DELIVERED_UNSIGNED
+
+
+@pytest.mark.parametrize("reason", ["Package arrived empty", "Empty box", "Nothing inside the parcel"])
+def test_empty_package_is_not_as_described_not_non_receipt(reason):
+    assert categorize_dispute(reason) == C.NOT_AS_DESCRIBED

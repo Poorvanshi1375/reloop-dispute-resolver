@@ -1,0 +1,6 @@
+order_id,buyer_handle,seller_handle,item,price_usd,dispute_reason,dispute_filed_date
+R101,maria_o,lens_and_light,Camera Lens,320,Package arrived empty,2025-04-08
+R102,tom_h,bookbarn,First Edition Novel,60,Never received,2025-04-10
+R103,ana_p,deskworks,Standing Desk Frame,210,Not as described,2025-04-12
+R104,kim_t,vinylvault,Jazz LP Box Set,140,Never received,2025-05-20
+R105,omar_s,gadget_grove,Smart Watch Strap,25,Never received,2025-04-15

@@ -1,0 +1,18 @@
+=== R101 ===
+[2025-04-06] Buyer: the box came but there was nothing inside it, just packing paper
+[2025-04-06] Seller: I packed it myself and the lens was definitely in there when it left
+
+=== R102 ===
+[2025-04-07] Buyer: the locker was empty when I opened it with the code
+[2025-04-08] Buyer: still nothing, can you check?
+
+=== R103 ===
+[2025-04-10] Buyer: the frame is the old model with the single motor, the listing shows dual motors
+[2025-04-11] Seller: Totally my fault, the photos were of the newer model. Happy to take it back and refund you.
+
+=== R104 ===
+[2025-05-19] Buyer: hi, I never received this, I only just noticed
+
+=== R105 ===
+[2025-04-08] Seller: really sorry, the carrier says it got lost. can I give you store credit instead?
+[2025-04-08] Buyer: ok store credit is fine

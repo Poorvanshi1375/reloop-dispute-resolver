@@ -1,0 +1,6 @@
+order_id,carrier,signature_required,signed_by,delivery_status,last_scan_date,last_scan_location,delivered_date,delivery_notes
+R101,ParcelEx,Yes,M.ORTIZ,Delivered,2025-04-05,,2025-04-05,signed by recipient
+R102,LockerLink,No,,Delivered,2025-04-06,locker bank 12,2025-04-06,delivered to parcel locker 3 - collection code sent by SMS
+R103,FreightCo,No,,Delivered,2025-04-09,local depot,2025-04-09,left in garage per instructions
+R104,SwiftShip,No,LEFT AT DOOR,Delivered,2025-04-01,local depot,2025-04-01,
+R105,ParcelEx,No,,Exception,2025-04-03,sort centre,,package lost in network - claim opened

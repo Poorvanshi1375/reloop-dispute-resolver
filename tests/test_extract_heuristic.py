@@ -296,3 +296,16 @@ def test_item_tokens():
     assert item_tokens("Comic Book Lot") == ["comic", "book"]
     assert item_tokens("unknown") == []
     assert not mentions_item("does it come with a case?", "Phone Case")
+
+
+@pytest.mark.parametrize("line", [
+    "Seller: I packed it myself and the lens was definitely in there when it left",
+    "Seller: it was in the box when I sealed it",
+])
+def test_seller_pushback_on_empty_box(line):
+    assert _facts(line).is_yes(DISPUTES)
+
+
+def test_talking_about_fit_implies_receipt():
+    assert _facts("Buyer: the coat fits perfectly, thanks!", item="Wool Coat").is_yes(NAMES_ITEM)
+    assert not _facts("Buyer: hope it fits well").is_yes(RECEIPT)

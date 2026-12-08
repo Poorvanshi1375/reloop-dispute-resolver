@@ -36,7 +36,7 @@ The full design spec is in docs/DESIGN.md (copy of the design doc). Follow it ex
 - Every verdict carries rule_id + evidence quotes so it can be defended.
 
 ## Stack
-Python 3.11, pandas, pydantic v2, python-dateutil, pyyaml, anthropic (optional import),
+Python 3.11, pydantic v2, python-dateutil, pyyaml, anthropic (optional import),
 pytest, hypothesis. No web framework, no notebooks, no ML training.
 
 ## Commands

@@ -151,7 +151,8 @@ def _source() -> str:
 
 def _dataset_values() -> dict[str, set[str]]:
     values = {"order_id": set(), "buyer_handle": set(), "seller_handle": set(), "item": set(), "carrier": set()}
-    folders = [ROOT / "data" / "sample", *sorted((ROOT / "tests" / "fixtures" / "adversarial").iterdir())]
+    folders = [ROOT / "data" / "sample", ROOT / "data" / "rehearsal",
+               *sorted((ROOT / "tests" / "fixtures" / "adversarial").iterdir())]
     for folder in folders:
         for name in ("orders.csv", "carrier_tracking.csv"):
             path = folder / name

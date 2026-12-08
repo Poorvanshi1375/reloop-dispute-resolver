@@ -1,0 +1,24 @@
+{
+  "order": {
+    "order_id": "N201",
+    "buyer_handle": "lena_w",
+    "seller_handle": "retro_threads",
+    "item": "Wool Coat",
+    "price_usd": "$180",
+    "dispute_reason": "Never received",
+    "dispute_filed_date": "2025-03-20"
+  },
+  "tracking": {
+    "carrier": "ParcelEx",
+    "signature_required": "Yes",
+    "signed_by": "L.WEBER",
+    "delivery_status": "Delivered",
+    "last_scan_date": "2025-03-14",
+    "delivered_date": "2025-03-14",
+    "delivery_notes": "signed by recipient"
+  },
+  "chat": [
+    "[2025-03-15] Buyer: the coat fits perfectly, thanks!",
+    "[2025-03-20] Buyer: actually it never arrived, I want a refund"
+  ]
+}

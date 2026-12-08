@@ -8,17 +8,18 @@ version = "0.1.0"
 description = "ReLoop Dispute Resolver - CLI tool for dispute resolution"
 requires-python = ">=3.11"
 dependencies = [
-    "pandas>=2.0.0",
     "pydantic>=2.0.0",
     "python-dateutil>=2.8.2",
     "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
-llm = ["anthropic>=0.40.0"]
+# Pinned to the major version the LLM extractor was built and tested against.
+llm = ["anthropic>=0.116.0,<1"]
 dev = [
+    "anthropic>=0.116.0,<1",
+    "httpx",
     "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
     "hypothesis>=6.0.0",
 ]
 
