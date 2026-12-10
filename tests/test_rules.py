@@ -33,12 +33,12 @@ def make_tracking(order_id="N1", status="Delivered", signed_by=None, notes="left
     )
 
 
-def make_case(chat="", order=None, tracking="default", disagreements=()):
+def make_case(chat="", order=None, tracking="default", llm_only=()):
     order = order or make_order()
     tracking = make_tracking(order.order_id) if tracking == "default" else tracking
     blocks, _ = parse_chat(f"=== {order.order_id} ===\n{chat}", {order.order_id: (order.buyer_handle, order.seller_handle)})
     facts = extract_facts(order, blocks.get(order.order_id, []))
-    return build_case(order, tracking, facts, CONFIG, disagreements=frozenset(disagreements))
+    return build_case(order, tracking, facts, CONFIG, disagreements=frozenset(llm_only), llm_only=frozenset(llm_only))
 
 
 def check(case, verdict, conf=None, rule=None):
@@ -230,17 +230,26 @@ def test_address_change_after_shipping_does_not_trigger_rule_1():
     check(make_case(ADDRESS_CHAT, tracking=tracking), "escalate", "medium", "R4")
 
 
-def test_a22_extractor_disagreement_on_a_deciding_fact_escalates():
+def test_a_deny_is_never_issued_on_an_ai_only_fact():
     chat = "[2025-03-06] Buyer: love the lamp!\n[2025-03-10] Buyer: never received"
-    v = check(make_case(chat, disagreements={"buyer_confirmed_receipt"}), "escalate", "low", "R4-extractors")
+    v = check(make_case(chat, llm_only={"buyer_confirmed_receipt"}), "escalate", "low", "R4-extractors")
     assert "extractor_disagreement" in v.flags
+    assert "Only the AI reader found buyer_confirmed_receipt" in v.reason
     assert "would be deny under R3" in v.reason
+
+
+def test_an_ai_only_fact_can_decide_a_refund_at_medium_confidence():
+    order = make_order(reason="Wrong item received")
+    case = make_case("[2025-03-06] Seller: I sent the wrong item", order=order, llm_only={"seller_admits_error"})
+    v = check(case, "refund", "medium", "R2")
+    assert "llm_only_evidence" in v.flags
+    assert "found only by the AI reader" in v.reason
 
 
 def test_disagreement_on_an_unused_fact_changes_nothing():
     order = make_order(reason="Wrong item received")
     case = make_case("[2025-03-06] Seller: I sent the wrong item", order=order,
-                     disagreements={"address_change_requested", "buyer_confirmed_receipt"})
+                     llm_only={"address_change_requested", "buyer_confirmed_receipt"})
     check(case, "refund", "high", "R2")
 
 

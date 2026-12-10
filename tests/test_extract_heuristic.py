@@ -309,3 +309,25 @@ def test_seller_pushback_on_empty_box(line):
 def test_talking_about_fit_implies_receipt():
     assert _facts("Buyer: the coat fits perfectly, thanks!", item="Wool Coat").is_yes(NAMES_ITEM)
     assert not _facts("Buyer: hope it fits well").is_yes(RECEIPT)
+
+
+@pytest.mark.parametrize(
+    "fact, quote, rejected",
+    [
+        ("buyer_retracted_receipt", "wait, actually I never received this order, I need a refund", True),
+        ("buyer_retracted_receipt", "sorry, that was my neighbour's parcel, mine never came", False),
+        ("buyer_confirmed_receipt", "has it arrived?", True),
+        ("buyer_confirmed_receipt", "I never got this", True),
+        ("buyer_confirmed_receipt", "parcel's here, cheers", False),
+        ("seller_granted_full_refund", "want a refund?", True),
+        ("seller_granted_full_refund", "I'll refund once you send it back", True),
+        ("seller_granted_full_refund", "refunding you now", False),
+        ("buyer_accepted_remedy", "ok but I want a full refund", True),
+        ("buyer_accepted_remedy", "20% off works for me", False),
+        ("seller_admits_error", "anything at all", False),
+    ],
+)
+def test_definition_conflict(fact, quote, rejected):
+    from resolver.extract_heuristic import definition_conflict
+
+    assert (definition_conflict(fact, quote) is not None) is rejected

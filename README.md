@@ -66,7 +66,7 @@ examples are in [data/examples/](data/examples/); `missing_tracking.json` shows 
 | `rule_id` | The deciding step: `R0-data`, `R1`, `R1-address`, `R2`, `R3`, `R3-conflict`, `R3-signature`, `R4`, `R4-extractors`, `R5`, or `ERROR` |
 | `reason` | One sentence; Rule 6 history notes are appended |
 | `evidence` | Quoted chat lines (with date and speaker) and the tracking record, separated by ` \| ` |
-| `flags` | For example `conflicting_buyer_statements`, `rule_conflict:R2_vs_R5`, `buyer_pattern`, `carrier_pattern`, `signature_mismatch`, `extractor_disagreement`, `processing_error` |
+| `flags` | For example `conflicting_buyer_statements`, `rule_conflict:R2_vs_R5`, `buyer_pattern`, `carrier_pattern`, `signature_mismatch`, `extractor_disagreement`, `llm_only_evidence`, `llm_answer_rejected`, `processing_error` |
 | `missing_info` | What a reviewer would need to decide, for example `delivery_photo_or_gps`, `ship_date`, `buyer_photos` |
 | `review_priority` | `high` when a history pattern touches an escalation |
 | `extractor_used` | `heuristic` or `llm+heuristic` |
@@ -91,25 +91,28 @@ used to improve Google's products (see the Gemini API terms); the paid tier excl
 
 In LLM mode:
 - **Quotes are checked.** A "yes" fact whose quote is not found in a message from the right speaker becomes "unknown", flagged `llm_quote_unverified`.
-- **Disagreements are re-decided.** If the two extractors disagree on a fact the deciding rule used, the case is decided again on the heuristic's reading. It escalates (`R4-extractors`) only if the two verdicts differ, and the reason states both.
-- **Failures fall back.** If the API fails or declines a case, that case falls back to the heuristic with the flag `llm_error`. A bad key stops further calls. Free-tier rate limits are retried with backoff.
+- **Answers are checked against the policy's definitions.** For example, a bare "I never received it" cannot be a retraction, a question cannot confirm receipt, and an offer cannot be a refund. An LLM answer that breaks a definition is dropped and the case is flagged `llm_answer_rejected`.
+- **A verified "yes" from either reader counts.** Where the offline reader found a fact, its quote is used, so its proven behaviour never changes. Where only the LLM found it (new wording, Hinglish), the LLM's quote is used.
+- **Verdicts that rest on an LLM-only fact are handled with care.** The tool decides the case again without that fact. If the verdict is the same, nothing rests on the LLM. If it differs, the LLM's verdict is kept at medium confidence at most and flagged `llm_only_evidence`, except a deny: a buyer is never denied on an AI reading alone, so that case escalates (`R4-extractors`) with both outcomes stated.
+- **Failures fall back.** If the API fails or declines a case, that case falls back to the heuristic with the flag `llm_error`. A bad key or a spent daily quota stops further calls. Per-minute rate limits are retried with backoff.
 - **Answers are cached** in `.cache/`, kept apart per provider and model, so a rerun gives the same answer and makes no calls.
 
-Run it with the free Gemini tier (PowerShell; use `export` on macOS or Linux):
+To run it with the free Gemini tier, store your key as the user environment variable `GEMINI_API_KEY` (Windows:
+Start, "Edit environment variables for your account"; restart the terminal afterwards). Never put the key in a
+project file, and avoid typing it into a shell command, which saves it in the shell's history. Then:
 
-```powershell
+```bash
 pip install -e ".[gemini]"
-$env:GEMINI_API_KEY = "your-key"      # set in your own terminal; never commit it
 python -m resolver run --data-dir data/sample --out outputs/llm_run --extractor llm
 ```
 
-**Live result (free Gemini tier, `gemini-3.5-flash-lite`):** Gemini answered all 20 sample disputes and every
-quote it gave was verified in the chat. 19 of 20 verdicts matched offline mode. In D1001 Gemini misread the
-buyer's later bare "never received" as a retraction of "just got the camera"; the cross-check caught the
-disagreement and escalated with both readings stated instead of following the LLM. Offline mode is the more
-accurate reader on these cases, so it is the one to rely on; LLM mode adds coverage for wording the offline
-reader cannot parse. `gemini-3.8-flash` allows only 20 free requests a day, too few for a full run with retries.
-Claude mode is tested with fake clients only. Each SDK is pinned to the major version it was built and tested against.
+**Live result (free Gemini tier, `gemini-3.5-flash-lite`):** Gemini answered all 20 sample disputes, every quote it
+gave was found in the chat, and the final verdicts match offline mode on all 20. Along the way Gemini misread
+D1001's later bare "never received" as a retraction of "just got the camera"; the definition check rejected that
+answer (`llm_answer_rejected`). The free model also missed facts the offline reader quotes (for example "love the
+jacket!" in D1018), which the merge keeps. `gemini-3.8-flash` allows only 20 free requests a day, too few for a full
+run with retries. Claude mode is tested with fake clients only. Each SDK is pinned to the major version it was built
+and tested against.
 
 ## Configuration
 
@@ -144,7 +147,7 @@ pip install -e ".[dev]"     # adds pytest, hypothesis and both LLM SDKs for thei
 pytest -q
 ```
 
-There are 394 tests, none of which needs a network or key:
+There are 409 tests, none of which needs a network or key:
 - the 20 expected verdicts
 - the 22 adversarial cases from the spec, in `tests/fixtures/adversarial/`
 - format-drift fixtures

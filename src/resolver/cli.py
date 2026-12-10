@@ -44,7 +44,7 @@ def resolve_dataset(data: Dataset, config: dict, extractor: Extractor = heuristi
                 config,
                 [*data.issues.flags.get(order_id, []), *extraction.flags],
                 extraction.disagreements,
-                extraction.cross_check,
+                extraction.llm_only,
             )
             decision = evaluate(case)
         except Exception as exc:  # one bad case must never stop the run
@@ -151,7 +151,9 @@ def cmd_explain(args) -> int:
         for name in FACT_FIELDS:
             print(_fact_line(name, case.facts))
         if case.disagreements:
-            print("Extractors disagree on: " + ", ".join(sorted(case.disagreements)))
+            print("Readers differ on: " + ", ".join(sorted(case.disagreements)))
+        if case.llm_only:
+            print("Found only by the AI reader: " + ", ".join(sorted(case.llm_only)))
         steps = result.decisions[order_id].trace.steps
         print("\nRule path: " + " -> ".join(steps) + "  (decided)")
 

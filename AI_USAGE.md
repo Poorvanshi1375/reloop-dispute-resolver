@@ -35,9 +35,10 @@ The spec in that document fixed the architecture, the rule order, the expected v
 - It only fills the same 13 facts the offline extractor produces, plus an optional guess at the dispute category (used only when the keyword map finds none).
 - It never produces a verdict. Every verdict comes from `rules.py`, which anyone can read.
 - A "yes" counts only if its quote is found in a message from the right speaker. Otherwise it becomes "unknown" and is flagged.
-- The offline extractor runs alongside it on every case. If they disagree on a fact that decided the case, the tool works out the verdict both ways and escalates only when the two verdicts differ.
+- Its answers must also fit the policy's own definitions (a bare denial is not a retraction, a question does not confirm receipt, an offer is not a refund); answers that don't are dropped and flagged.
+- The offline extractor runs alongside it on every case, and a verified fact from either one counts. If a verdict rests on a fact only the AI found, it is capped at medium confidence and flagged, and a deny on such a fact escalates instead: a buyer is never denied on an AI reading alone.
 
 **What is and isn't proven:**
 - The offline mode reproduces all 20 expected verdicts with no network.
 - LLM mode is tested for both providers with fake clients and hand-written responses.
-- A live run on the free Gemini tier answered all 20 sample disputes, with every quote verified. 19 of 20 verdicts matched offline mode. The exception, D1001, is the guard working: Gemini read a later bare "never received" as a retraction, the cross-check saw that the offline reading gives a different verdict, and the case escalated with both readings stated. Claude mode has not been run live.
+- A live run on the free Gemini tier answered all 20 sample disputes, with every quote verified, and the final verdicts match offline mode on all 20. The first version of the merge rule let one Gemini misreading (D1001: a bare "never received" read as a retraction) turn a deny into an escalation; the definition checks were added in response, and the same cached answers now give the right verdict. Claude mode has not been run live.

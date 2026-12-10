@@ -9,6 +9,8 @@ from typing import Callable, Optional
 from . import confidence
 from .models import (
     ConfidenceLevel,
+    Fact,
+    FactValue,
     DisputeCategory,
     FACT_SPEAKER,
     Facts,
@@ -71,8 +73,8 @@ class Case:
     stall_days: int = 7
     unsigned_confirms: bool = False  # policy switch UNSIGNED_DELIVERY_CONFIRMS
     flags: list[str] = field(default_factory=list)
-    disagreements: frozenset[str] = frozenset()
-    cross_check: Optional[Facts] = None  # the heuristic's facts when the LLM-first facts were used
+    disagreements: frozenset[str] = frozenset()  # facts where the two readers differ (shown by explain)
+    llm_only: frozenset[str] = frozenset()  # facts only the LLM reader found
 
 
 def build_case(
@@ -82,7 +84,7 @@ def build_case(
     config: dict,
     flags: tuple[str, ...] | list[str] = (),
     disagreements: frozenset[str] = frozenset(),
-    cross_check: Optional[Facts] = None,
+    llm_only: frozenset[str] = frozenset(),
 ) -> Case:
     stall_days = int(config.get("STALL_DAYS", 7))
     flags = list(flags)
@@ -102,7 +104,7 @@ def build_case(
         unsigned_confirms=bool(config.get("UNSIGNED_DELIVERY_CONFIRMS", False)),
         flags=flags,
         disagreements=frozenset(disagreements),
-        cross_check=cross_check,
+        llm_only=frozenset(llm_only),
     )
 
 
@@ -400,31 +402,32 @@ def _dedupe(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def _resolve_disagreement(case: Case, outcome: Outcome, disputed: list[str], trace: Trace) -> Outcome:
-    """Decide the case again on the heuristic's reading; escalate only if the two verdicts differ."""
-    facts = ", ".join(disputed)
-    if case.cross_check is None:
-        return Outcome(
-            ESCALATE, LOW, "R4-extractors",
-            f"The LLM and heuristic extractors disagree on {facts}; without that conflict this "
-            f"would be {outcome.verdict.value} under {outcome.rule_id}",
-            outcome.evidence,
-            flags=[*outcome.flags, "extractor_disagreement"],
-            missing_info=_dedupe([*outcome.missing_info, "human_read_of_chat"]),
-        )
+def _weigh_llm_only_facts(case: Case, outcome: Outcome, facts: list[str], trace: Trace) -> Outcome:
+    """The decision used facts only the LLM found. Decide again without them and compare.
 
-    other = evaluate(replace(case, facts=case.cross_check, disagreements=frozenset(), cross_check=None)).verdict
+    Same verdict: nothing rests on the LLM. Different verdict: keep it at medium confidence at most,
+    flagged, unless it is a deny, which is never issued on an LLM reading alone.
+    """
+    without = {n: Fact(value=FactValue.NO, source="heuristic") for n in facts}
+    other = evaluate(replace(case, facts=case.facts.model_copy(update=without), llm_only=frozenset())).verdict
     if other.verdict == outcome.verdict:
         trace.notes.append("extractor_disagreement_no_effect")
         return outcome
-    return Outcome(
-        ESCALATE, LOW, "R4-extractors",
-        f"The LLM and heuristic extractors disagree on {facts}: the LLM-first reading gives "
-        f"{outcome.verdict.value} under {outcome.rule_id}, the heuristic reading gives {other.verdict.value} "
-        f"under {other.rule_id}; a person should read the chat",
-        [*outcome.evidence, *other.evidence],
-        flags=[*outcome.flags, "extractor_disagreement"],
-        missing_info=_dedupe([*outcome.missing_info, *other.missing_info, "human_read_of_chat"]),
+    names = ", ".join(facts)
+    if outcome.verdict == DENY:
+        return Outcome(
+            ESCALATE, LOW, "R4-extractors",
+            f"Only the AI reader found {names}; on that reading this would be deny under {outcome.rule_id}, "
+            f"without it {other.verdict.value} under {other.rule_id}. A deny is not issued on an AI reading alone",
+            [*outcome.evidence, *other.evidence],
+            flags=[*outcome.flags, "extractor_disagreement"],
+            missing_info=_dedupe([*outcome.missing_info, *other.missing_info, "human_read_of_chat"]),
+        )
+    trace.notes.append("llm_only_evidence")
+    return replace(
+        outcome,
+        confidence=MEDIUM if outcome.confidence == HIGH else outcome.confidence,
+        reason=f"{outcome.reason} (relies on {names}, found only by the AI reader; quoted below)",
     )
 
 
@@ -438,12 +441,12 @@ def evaluate(case: Case) -> Decision:
             break
     assert outcome is not None  # insufficient() always decides
 
-    disputed = [n for n in trace.consulted if n in case.disagreements]
-    if disputed:
-        outcome = _resolve_disagreement(case, outcome, disputed, trace)
+    relied_on = [n for n in trace.consulted if n in case.llm_only]
+    if relied_on:
+        outcome = _weigh_llm_only_facts(case, outcome, relied_on, trace)
 
     note_flags = [n for n in trace.notes if n in ("receipt_before_delivery", "receipt_timing_unverified", "settlement_reopened",
-                                                    "extractor_disagreement_no_effect")]
+                                                    "llm_only_evidence")]
     verdict = Verdict(
         order_id=case.order.order_id,
         verdict=outcome.verdict,

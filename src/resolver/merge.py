@@ -1,12 +1,16 @@
-"""Combine extractors: LLM primary, heuristic cross-check. Disagreements are recorded, never silently resolved."""
+"""Combine the two readers: a verified "yes" from either counts.
+
+Where the offline reader found a fact, its quote is used, so offline-proven behaviour never changes.
+Where only the LLM found it, the LLM's quote is used, after checking it against the policy's own
+definitions. The rules then decide how far to trust a verdict that rests on LLM-only facts.
+"""
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
 
-from .extract_heuristic import extract_facts
+from .extract_heuristic import definition_conflict, extract_facts
 from .extract_llm import LLMError, LLMExtractor
-from .models import FACT_FIELDS, Facts, FactValue, Message, Order
+from .models import FACT_FIELDS, Fact, Facts, FactValue, Message, Order
 
 log = logging.getLogger(__name__)
 
@@ -16,25 +20,42 @@ COMBINED = "llm+heuristic"
 @dataclass(frozen=True)
 class Extraction:
     facts: Facts
-    disagreements: frozenset[str] = frozenset()
+    disagreements: frozenset[str] = frozenset()  # every fact where only one reader said yes
+    llm_only: frozenset[str] = frozenset()  # facts only the LLM found; the rules treat these with care
     flags: tuple[str, ...] = ()
-    cross_check: Optional[Facts] = None
+
+
+def vet(llm: Facts) -> tuple[Facts, list[str]]:
+    """Drop LLM "yes" answers that contradict the policy's definitions. Returns the vetted facts and what was dropped."""
+    rejected = []
+    updates = {}
+    for name in FACT_FIELDS:
+        fact = getattr(llm, name)
+        if fact.value == FactValue.YES and definition_conflict(name, fact.quote or ""):
+            rejected.append(name)
+            updates[name] = Fact(value=FactValue.UNKNOWN, source=fact.source)
+    return llm.model_copy(update=updates), rejected
 
 
 def merge(llm: Facts, heuristic: Facts) -> Extraction:
-    """Take the LLM's answer unless it is unknown; record every fact where only one extractor says yes.
-
-    The rules escalate only when a recorded disagreement is on a fact the deciding step used.
-    """
-    merged = {}
-    disagreements = []
+    merged: dict[str, Fact] = {}
+    disagreements, llm_only = [], []
     for name in FACT_FIELDS:
-        primary, check = getattr(llm, name), getattr(heuristic, name)
-        if (primary.value == FactValue.YES) != (check.value == FactValue.YES):
+        from_llm, from_heuristic = getattr(llm, name), getattr(heuristic, name)
+        llm_yes, heuristic_yes = from_llm.value == FactValue.YES, from_heuristic.value == FactValue.YES
+        if llm_yes != heuristic_yes:
             disagreements.append(name)
-        merged[name] = primary if primary.value != FactValue.UNKNOWN else check
+        if heuristic_yes:
+            merged[name] = from_heuristic
+        elif llm_yes:
+            merged[name] = from_llm
+            llm_only.append(name)
+        elif FactValue.NO in (from_llm.value, from_heuristic.value):
+            merged[name] = from_heuristic if from_heuristic.value == FactValue.NO else from_llm
+        else:
+            merged[name] = from_heuristic
     facts = Facts(order_id=llm.order_id, extractor=COMBINED, dispute_category=llm.dispute_category, **merged)
-    return Extraction(facts, frozenset(disagreements), cross_check=heuristic)
+    return Extraction(facts, frozenset(disagreements), frozenset(llm_only))
 
 
 def heuristic_only(order: Order, messages: list[Message]) -> Extraction:
@@ -63,6 +84,11 @@ class CrossCheckedExtractor:
                 self.disabled_reason = str(exc)
             return Extraction(heuristic, flags=("llm_error",))
 
-        combined = merge(result.facts, heuristic)
-        flags = ("llm_quote_unverified",) if result.unverified else ()
-        return Extraction(combined.facts, combined.disagreements, flags, cross_check=heuristic)
+        vetted, rejected = vet(result.facts)
+        combined = merge(vetted, heuristic)
+        flags = []
+        if result.unverified:
+            flags.append("llm_quote_unverified")
+        if rejected:
+            flags.append("llm_answer_rejected")
+        return Extraction(combined.facts, combined.disagreements, combined.llm_only, tuple(flags))

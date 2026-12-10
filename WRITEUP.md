@@ -58,7 +58,7 @@
 - **Settlements:** a reopened settlement no longer settles.
 - **Dates:** `05/01/2025` is read as 5 January (configurable).
 - **Thresholds:** `STALL_DAYS` = 7 and `PATTERN_MIN` = 3 are configurable, not tuned on these 20.
-- **The two extractors disagree:** the tool escalates only when the two readings lead to different verdicts.
+- **AI mode:** a verified fact from either reader counts, AI answers must fit the policy's definitions, and a verdict resting on a fact only the AI found is capped at medium confidence; a deny on such a fact escalates instead.
 
 ## Hardest part, and what data would help most
 

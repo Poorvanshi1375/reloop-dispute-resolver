@@ -189,23 +189,31 @@ def test_agreeing_llm_reproduces_all_20_golden_verdicts(sample):
         assert verdict.extractor_used == COMBINED
 
 
-def test_a22_disagreement_on_a_deciding_fact_escalates(sample):
+def test_a22_a_receipt_the_offline_reader_quotes_stands_when_the_llm_misses_it(sample):
     def denies_receipt(prompt):
         data = json.loads(recorded(prompt))
         data["buyer_confirmed_receipt"] = {"value": "no", "quote": ""}
         return json.dumps(data)
 
-    data = _subset(sample, "D1001")
-    verdict = resolve_dataset(data, CONFIG, CrossCheckedExtractor(make_extractor(denies_receipt))).verdicts[0]
-    assert (verdict.verdict.value, verdict.confidence.value, verdict.rule_id) == ("escalate", "low", "R4-extractors")
-    assert "extractor_disagreement" in verdict.flags
-    assert "buyer_confirmed_receipt" in verdict.reason
-    assert "LLM-first reading gives escalate under R4" in verdict.reason
-    assert "heuristic reading gives deny under R3" in verdict.reason
-    assert any("just got the camera" in e for e in verdict.evidence)
+    verdict = resolve_dataset(_subset(sample, "D1001"), CONFIG, CrossCheckedExtractor(make_extractor(denies_receipt))).verdicts[0]
+    assert (verdict.verdict.value, verdict.confidence.value, verdict.rule_id) == ("deny", "high", "R3")
+    assert not {"extractor_disagreement", "llm_only_evidence"} & set(verdict.flags)
 
 
-def test_disagreement_that_does_not_change_the_verdict_keeps_it(sample):
+def test_live_d1001_mistake_bare_denial_read_as_retraction_is_rejected(sample):
+    """Reproduces what the free Gemini model actually answered for D1001."""
+
+    def misreads(prompt):
+        data = json.loads(recorded(prompt))
+        data["buyer_retracted_receipt"] = {"value": "yes", "quote": "wait, actually I never received this order, I need a refund"}
+        return json.dumps(data)
+
+    verdict = resolve_dataset(_subset(sample, "D1001"), CONFIG, CrossCheckedExtractor(make_extractor(misreads))).verdicts[0]
+    assert (verdict.verdict.value, verdict.confidence.value, verdict.rule_id) == ("deny", "high", "R3")
+    assert "llm_answer_rejected" in verdict.flags
+
+
+def test_an_llm_only_fact_that_changes_nothing_adds_no_flags(sample):
     order, messages = sample.orders["D1002"], sample.messages["D1002"]
     heuristic = heuristic_only(order, messages).facts
 
@@ -215,9 +223,49 @@ def test_disagreement_that_does_not_change_the_verdict_keeps_it(sample):
         return json.dumps(answer)
 
     verdict = resolve_dataset(_subset(sample, "D1002"), CONFIG, CrossCheckedExtractor(make_extractor(reads_a_grant))).verdicts[0]
-    assert (verdict.verdict.value, verdict.rule_id) == ("refund", "R5")  # heuristic reading: refund under R2
-    assert "extractor_disagreement_no_effect" in verdict.flags
-    assert "extractor_disagreement" not in verdict.flags
+    assert (verdict.verdict.value, verdict.confidence.value) == ("refund", "high")
+    assert verdict.flags == []
+
+
+def _one_case(order_id, reason, chat, tracking=None):
+    from resolver.chat_parser import parse_chat
+
+    order = Order(order_id=order_id, buyer_handle="amy_b", seller_handle="shop_z", item="Desk Lamp",
+                  dispute_reason=reason, dispute_filed_date="2025-03-10")
+    tracking = tracking or Tracking(order_id=order_id, carrier="QuickPost", delivery_status="Delivered",
+                                    delivered_date="2025-03-05", delivery_notes="left at door")
+    blocks, _ = parse_chat(f"=== {order_id} ===\n{chat}", {order_id: ("amy_b", "shop_z")})
+    return order, blocks[order_id], Dataset(orders={order_id: order}, tracking={order_id: tracking}, messages=blocks)
+
+
+def test_llm_resolves_new_wording_into_a_refund(sample):
+    order, messages, data = _one_case("W1", "Wrong item received",
+                                      "[2025-03-06] Buyer: this isn't the lamp I picked\n"
+                                      "[2025-03-06] Seller: ugh, that one's on my end, sorry")
+    assert resolve_dataset(data, CONFIG).verdicts[0].rule_id == "R4"  # offline reader cannot read it
+
+    def reads_admission(prompt):
+        return _answers_json(heuristic_only(order, messages).facts, category="wrong_item",
+                             overrides={"seller_admits_error": {"value": "yes", "quote": "that one's on my end"}})
+
+    verdict = resolve_dataset(data, CONFIG, CrossCheckedExtractor(make_extractor(reads_admission))).verdicts[0]
+    assert (verdict.verdict.value, verdict.confidence.value, verdict.rule_id) == ("refund", "medium", "R2")
+    assert "llm_only_evidence" in verdict.flags
+    assert any("that one's on my end" in e for e in verdict.evidence)
+
+
+def test_llm_only_receipt_does_not_deny_the_buyer(sample):
+    order, messages, data = _one_case("W2", "Never received",
+                                      "[2025-03-06] Buyer: parcel's here, cheers\n[2025-03-10] Buyer: I don't have it")
+
+    def reads_receipt(prompt):
+        return _answers_json(heuristic_only(order, messages).facts,
+                             overrides={"buyer_confirmed_receipt": {"value": "yes", "quote": "parcel's here, cheers"}})
+
+    verdict = resolve_dataset(data, CONFIG, CrossCheckedExtractor(make_extractor(reads_receipt))).verdicts[0]
+    assert (verdict.verdict.value, verdict.rule_id) == ("escalate", "R4-extractors")
+    assert "A deny is not issued on an AI reading alone" in verdict.reason
+    assert any("parcel's here" in e for e in verdict.evidence)
 
 
 def test_a18_hinglish_claim_is_read_by_the_llm_without_changing_the_verdict():
@@ -246,14 +294,19 @@ def test_a18_hinglish_claim_is_read_by_the_llm_without_changing_the_verdict():
     assert "extractor_disagreement" not in verdict.flags
 
 
-def test_merge_prefers_llm_and_falls_back_to_heuristic_when_llm_is_unknown(sample):
+def test_merge_keeps_offline_proof_and_adds_llm_only_facts(sample):
     heuristic = heuristic_only(sample.orders["D1009"], sample.messages["D1009"]).facts
     llm = make_extractor(recorded).extract(sample.orders["D1009"], sample.messages["D1009"]).facts
-    llm = llm.model_copy(update={"buyer_retracted_receipt": llm.buyer_retracted_receipt.model_copy(update={"value": FactValue.UNKNOWN})})
+    llm = llm.model_copy(update={
+        "buyer_retracted_receipt": llm.buyer_retracted_receipt.model_copy(update={"value": FactValue.NO, "quote": None}),
+        "buyer_alleges_other_signer": llm.buyer_confirmed_receipt.model_copy(),
+    })
     merged = merge(llm, heuristic)
-    assert merged.facts.buyer_retracted_receipt == heuristic.buyer_retracted_receipt
-    assert merged.facts.buyer_confirmed_receipt.source == "llm"
-    assert merged.disagreements == {"buyer_retracted_receipt"}
+    assert merged.facts.buyer_retracted_receipt == heuristic.buyer_retracted_receipt  # offline proof stands
+    assert merged.facts.buyer_confirmed_receipt == heuristic.buyer_confirmed_receipt  # both found it: offline quote
+    assert merged.facts.buyer_alleges_other_signer.source == "llm"
+    assert merged.llm_only == {"buyer_alleges_other_signer"}
+    assert merged.disagreements == {"buyer_retracted_receipt", "buyer_alleges_other_signer"}
 
 
 def _request():

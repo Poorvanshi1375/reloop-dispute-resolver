@@ -1,6 +1,6 @@
 {
   "spec_case": "A22",
-  "description": "LLM and heuristic disagree on buyer_confirmed_receipt",
+  "description": "LLM misses a receipt the offline reader quotes; the quoted fact stands",
   "expected": {
     "A22": {
       "verdict": "deny",
@@ -19,13 +19,14 @@
     },
     "expected": {
       "A22": {
-        "verdict": "escalate",
-        "confidence": "low",
-        "rule_id": "R4-extractors",
-        "flags_include": [
-          "extractor_disagreement"
+        "verdict": "deny",
+        "confidence": "high",
+        "rule_id": "R3",
+        "flags_exclude": [
+          "extractor_disagreement",
+          "llm_only_evidence"
         ],
-        "reason_include": "heuristic reading gives deny under R3"
+        "extractor_used": "llm+heuristic"
       }
     }
   }

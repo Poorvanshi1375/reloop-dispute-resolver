@@ -410,3 +410,28 @@ def extract_facts(order: Order, messages: list[Message]) -> Facts:
         buyer_alleges_other_signer=_found(_first(sentences, BUYER, is_other_signer_allegation), buyer_spoke),
         extractor=SOURCE,
     )
+
+
+def definition_conflict(fact: str, quote: str) -> Optional[str]:
+    """Why `quote` cannot support `fact` under the policy's own definitions, or None if it can.
+
+    Used to vet another reader's "yes" (the LLM's): it checks meaning the spec pins down, not wording.
+    """
+    sentences = _sentences([Message(order_id="", text=quote, raw=quote)])
+    if not sentences:
+        return None
+    if fact == "buyer_retracted_receipt":
+        if any(map(is_non_receipt_claim, sentences)) and not any(map(is_retraction, sentences)):
+            return "a bare denial of receipt is not a retraction"
+    elif fact == "buyer_confirmed_receipt":
+        if all(s.question for s in sentences):
+            return "a question does not confirm receipt"
+        if any(map(is_non_receipt_claim, sentences)) and not any(map(is_receipt_admission, sentences)):
+            return "the quote denies receipt"
+    elif fact == "seller_granted_full_refund":
+        if all(s.question or _has_offer_marker(s) for s in sentences):
+            return "an offer, question or conditional refund is not a refund"
+    elif fact == "buyer_accepted_remedy":
+        if any(map(is_reopen, sentences)):
+            return "the quote asks for more than the remedy"
+    return None
