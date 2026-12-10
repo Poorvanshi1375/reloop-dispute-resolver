@@ -327,7 +327,9 @@ class LLMExtractor:
             response = client.models.generate_content(model=self.model, contents=prompt, config=config)
         except errors.ClientError as exc:
             # 400 is how Gemini reports a bad key or a rejected request; both repeat on every case.
-            fatal = exc.code in (400, 401, 403, 404)
+            # A daily quota will not recover during this run either, unlike a per-minute limit.
+            daily_quota = exc.code == 429 and bool(re.search(r"per ?day", exc.message or "", re.IGNORECASE))
+            fatal = exc.code in (400, 401, 403, 404) or daily_quota
             label = "quota or rate limit reached after retries" if exc.code == 429 else f"API error {exc.code}"
             raise LLMError(f"{label}: {exc.message}", fatal=fatal) from exc
         except errors.APIError as exc:
