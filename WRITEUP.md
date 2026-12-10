@@ -18,6 +18,7 @@
   - 22 adversarial cases written from the spec
   - random-input tests
   - five rehearsal disputes not in any fixture
+  - a live run with the free Gemini model reading the chats, which gives the same 20 verdicts ([outputs/llm_run/](outputs/llm_run/report.md))
 
 ## Where a simple rule gets it wrong
 

@@ -12,7 +12,7 @@
 
 The spec in that document fixed the architecture, the rule order, the expected verdict for each of the 20 cases and the 22 adversarial cases.
 
-**Then Claude Code built it in eight phases.** Each phase was reviewed, tested and committed separately (see `git log`).
+**Then Claude Code built it in eight phases, followed by review rounds** (a rehearsal on new disputes, a live LLM run, and a final check). Each change was tested and committed separately (see `git log`).
 
 **What I checked rather than took on trust:**
 - **The 20 expected verdicts:** checked against the guidelines and the raw data (dates, signers, carriers, the quick_flip99 / SwiftShip counts) before any rules were written. *[Candidate to confirm: personally reviewed all 20 labels.]*
@@ -23,9 +23,10 @@ The spec in that document fixed the architecture, the rule order, the expected v
 - An early setup step quietly cut the design document from 379 to 270 lines, dropping sections the later phases needed. It was restored from the original.
 - The first LLM prompt used sentences copied from the 20 sample chats as its examples. That would have made LLM mode look better on these cases than on new ones. A test now fails if any six-word run from the sample chats appears in the source, and the examples were rewritten.
 - Rehearsing five new disputes exposed two misreadings, a drop-off note in the signature field and an "arrived empty" claim. Both were fixed in general code, not for those cases.
-- The spec called for "temperature 0", but the model rejects that setting. Repeatable answers come from a disk cache instead.
+- The spec called for "temperature 0", but Claude Opus 5.5 rejects that setting (Gemini runs at temperature 0). Repeatable answers come from a disk cache in both cases.
 - A clean install into a fresh environment pulled a newer major version of the `anthropic` SDK, which broke the tests. It is now pinned to the major version the code was tested against.
 - The project budget allows no paid API, so a second provider was added: Google's free Gemini tier. Its SDK calls were checked against the installed SDK itself, not written from memory, because the documentation pages left key details out.
+- One commit recorded a half-applied change, because piping the test output through another command hid a failing run from the commit step. It was repaired in the next commit, and commits are now made only when the test run itself passes.
 
 ## Inside the tool
 

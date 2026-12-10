@@ -7,3 +7,4 @@ __pycache__/
 .venv/
 outputs/*
 !outputs/sample_run/
+!outputs/llm_run/

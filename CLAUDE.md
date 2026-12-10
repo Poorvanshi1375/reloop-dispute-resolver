@@ -1,50 +1,50 @@
 # ReLoop Dispute Resolver
 
+Instructions for Claude Code when working in this repository.
+
 ## Goal
 CLI tool that reads orders.csv, carrier_tracking.csv and support_chat.txt and outputs,
 per dispute: verdict (refund | deny | escalate), confidence (high | medium | low),
 rule_id, a one-line reason, quoted evidence, flags and missing_info.
 It must run on NEW, unseen disputes. Policy: data/sample/Dispute_Guidelines.md.
-The full design spec is in docs/DESIGN.md (copy of the design doc). Follow it exactly.
+Design spec: docs/DESIGN.md. Deliberate departures from it are recorded in AI_USAGE.md,
+WRITEUP.md ("Assumptions to know") and the git log.
 
-## Architecture (do not deviate)
-1. loaders.py      tolerant CSV + chat loading, column aliases, normalisation
-                   (date / price / boolean coercion shared with the chat parser lives in values.py)
-2. chat_parser.py  chat blocks -> ordered Message(date, speaker_role, text, raw)
-3. normalize.py    dispute category + tracking state enums
-4. extract_heuristic.py  regex/lexicon fact extractor (offline, first-class)
-5. extract_llm.py  Anthropic API fact extractor: JSON schema (structured output),
-                   quote must be a verbatim substring or the fact becomes unknown,
-                   disk cache in .cache/ keyed on sha256(chat text + prompt version).
-                   claude-opus-5-5 rejects `temperature`, so repeatability comes from the cache.
-6. merge.py        combine extractors; disagreement on a decisive fact -> flag
-7. history.py      buyer / seller / carrier pattern flags over all loaded cases
-8. rules.py        ordered steps: data gate, R5 settlement gate, R1, R2, R3, R4, R6 overlay
-9. confidence.py   evidence-based confidence, never model probability
-10. report.py      outputs/verdicts.csv, outputs/verdicts.json, outputs/report.md
-11. cli.py         entry point
+## Architecture
+1. models.py       pydantic models: Order, Tracking, Message, Fact, Facts, Verdict
+2. values.py       tolerant date / price / boolean coercion
+3. loaders.py      CSV + chat loading, column aliases, single-case JSON, config
+4. chat_parser.py  chat blocks -> Messages ordered by date, then file order
+5. normalize.py    dispute category, tracking state, signature match, stall age
+6. extract_heuristic.py  offline lexicon fact extractor; also vets LLM answers
+                   against the policy's definitions (definition_conflict)
+7. extract_llm.py  LLM fact extractor, providers gemini (free tier) and anthropic:
+                   JSON-schema output, verbatim-quote check, disk cache in .cache/
+8. merge.py        a verified yes from either reader counts; the offline reader's quote
+                   wins where both found a fact; records LLM-only facts
+9. rules.py        ordered steps: data gate, R5 settlement gate, R1, R2, R3, R4;
+                   verdicts resting on LLM-only facts are capped at medium, and a deny
+                   on one escalates instead
+10. confidence.py  evidence-based confidence, never model probability
+11. history.py     Rule 6 pattern flags; can never produce a deny
+12. report.py      outputs/verdicts.csv, verdicts.json, report.md
+13. cli.py         run / case / explain
 
 ## Hard rules
 - The LLM NEVER produces a verdict. It only fills the Facts schema.
-- Never hard-code order IDs, handles, items or sellers outside tests/ and data/.
+- Never hard-code order IDs, handles, items, carriers or sample chat text in src/ (a test enforces this).
 - One bad case must never crash the run: wrap per case, emit escalate + processing_error.
 - Unknown or missing values become "unknown", never a guess.
 - Rule 6 history can add flags and lower confidence; it can NEVER produce a deny.
 - Stall age is measured against dispute_filed_date, never datetime.now().
 - Output must be deterministic: sorted by order_id, stable JSON key order.
-- Thresholds live in config.yaml (STALL_DAYS=7, PATTERN_MIN=3).
-- Every verdict carries rule_id + evidence quotes so it can be defended.
-
-## Stack
-Python 3.11, pydantic v2, python-dateutil, pyyaml, anthropic (optional import),
-pytest, hypothesis. No web framework, no notebooks, no ML training.
+- Thresholds and policy switches live in config.yaml.
+- API keys come from environment variables only; never write one into a file.
+- Commit only when `pytest -q` itself passes; do not pipe its output before checking the exit code.
 
 ## Commands
-- Run:  python -m resolver run --data-dir data/sample --out outputs --extractor auto
-- One case: python -m resolver case --json path/to/case.json
+- Run:     python -m resolver run --data-dir data/sample --out outputs --extractor heuristic
+- LLM run: python -m resolver run --data-dir data/sample --out outputs/llm_run --extractor llm
+- One case: python -m resolver case --json data/examples/new_case.json
 - Explain: python -m resolver explain D1009 --data-dir data/sample
-- Test: pytest -q
-
-## Definition of done
-All golden + adversarial + robustness tests pass in --extractor heuristic mode with
-no network; README, WRITEUP.md and AI_USAGE.md written.
+- Test:    pytest -q

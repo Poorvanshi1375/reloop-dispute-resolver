@@ -4,8 +4,9 @@ A command-line tool that reads `orders.csv`, `carrier_tracking.csv` and `support
 dispute: **refund**, **deny** or **escalate**, with a confidence level, the guideline rule that decided it,
 a one-line reason, quoted evidence, flags and the information that is missing.
 
-It runs fully offline by default. The verdict always comes from readable rules in code; an optional LLM
-only reads the chat, and every fact it reports must quote the chat word for word.
+It needs no network or API key: the offline mode reproduces all 20 expected verdicts. The verdict always comes
+from readable rules in code. An optional LLM (Google Gemini's free tier, or Claude) only reads the chat, and every
+fact it reports must quote the chat word for word.
 
 - Approach, results and the cases it is least sure of: [WRITEUP.md](WRITEUP.md)
 - How AI was used to design and build it: [AI_USAGE.md](AI_USAGE.md)
@@ -24,7 +25,9 @@ python -m resolver run --data-dir data/sample --out outputs --extractor heuristi
 
 The run prints one line per dispute and writes `outputs/verdicts.csv`, `outputs/verdicts.json` and
 `outputs/report.md`. On the 20 provided disputes it gives 8 refund, 4 deny and 8 escalate. A committed copy
-of that run is in [outputs/sample_run/](outputs/sample_run/report.md).
+of that run is in [outputs/sample_run/](outputs/sample_run/report.md), and the live Gemini run is in
+[outputs/llm_run/](outputs/llm_run/report.md). Without `--extractor heuristic`, the default mode (`auto`) uses an
+LLM whenever an API key is set in the environment.
 
 ## Commands
 
@@ -159,11 +162,13 @@ There are 409 tests, none of which needs a network or key:
 ## Layout
 
 ```
-src/resolver/   loaders, chat_parser, values, normalize, extract_heuristic, extract_llm, merge,
+src/resolver/   models, loaders, chat_parser, values, normalize, extract_heuristic, extract_llm, merge,
                 rules, confidence, history, report, cli
+config.yaml     thresholds, the left-at-door policy switch and LLM settings
+docs/DESIGN.md  the design debate and spec the tool was built from
 data/sample/    the five provided files, unchanged
 data/rehearsal/ five extra disputes used to rehearse unseen cases
 data/examples/  single-case JSON examples
 tests/          unit, golden, adversarial, robustness and LLM tests
-outputs/        generated; outputs/sample_run/ is a committed run on the sample data
+outputs/        generated; sample_run/ (offline) and llm_run/ (live Gemini) are committed runs on the sample
 ```

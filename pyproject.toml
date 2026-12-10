@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "resolver"
 version = "0.1.0"
 description = "ReLoop Dispute Resolver - CLI tool for dispute resolution"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.0.0",
@@ -34,11 +35,3 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
-
-[tool.black]
-line-length = 100
-target-version = ["py311"]
-
-[tool.isort]
-profile = "black"
-line_length = 100
