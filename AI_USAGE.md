@@ -15,7 +15,7 @@ The spec in that document fixed the architecture, the rule order, the expected v
 **Then Claude Code built it in eight phases, followed by review rounds** (a rehearsal on new disputes, a live LLM run, and a final check). Each change was tested and committed separately (see `git log`).
 
 **What I checked rather than took on trust:**
-- **The 20 expected verdicts:** checked against the guidelines and the raw data (dates, signers, carriers, the quick_flip99 / SwiftShip counts) before any rules were written. *[Candidate to confirm: personally reviewed all 20 labels.]*
+- **The 20 expected verdicts:** I reviewed all 20 against the guidelines and the raw data (dates, signers, carriers, the quick_flip99 / SwiftShip counts) before any rules were written.
 - **The offline extractor:** its facts for all 20 chats were compared with answers worked out by hand before the tests were written.
 - **Guards that must be able to fail:** it was confirmed that the hard-coding check would catch a planted handle and the copied prompt text described below, and that the random-input generator reaches every decision path.
 
