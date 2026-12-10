@@ -370,4 +370,4 @@ def test_auto_mode_picks_the_llm_only_with_a_credential(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     assert isinstance(_extractor("auto", CONFIG), CrossCheckedExtractor)
     assert _extractor("heuristic", CONFIG) is heuristic_only
-    assert isinstance(_extractor("llm", CONFIG), CrossCheckedExtractor)
+    assert isinstance(_extractor("llm", CONFIG, "anthropic"), CrossCheckedExtractor)

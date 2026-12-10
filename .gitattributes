@@ -1,3 +1,5 @@
 # Fixture bytes (CRLF, BOM) are part of what the tests check.
 tests/fixtures/** -text
 data/** -text
+# Committed runs must stay byte-identical to what the tool writes.
+outputs/** -text

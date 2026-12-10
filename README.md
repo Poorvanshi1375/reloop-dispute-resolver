@@ -97,7 +97,7 @@ In LLM mode:
 - **Answers are checked against the policy's definitions.** For example, a bare "I never received it" cannot be a retraction, a question cannot confirm receipt, and an offer cannot be a refund. An LLM answer that breaks a definition is dropped and the case is flagged `llm_answer_rejected`.
 - **A verified "yes" from either reader counts.** Where the offline reader found a fact, its quote is used, so its proven behaviour never changes. Where only the LLM found it (new wording, Hinglish), the LLM's quote is used.
 - **Verdicts that rest on an LLM-only fact are handled with care.** The tool decides the case again without that fact. If the verdict is the same, nothing rests on the LLM. If it differs, the LLM's verdict is kept at medium confidence at most and flagged `llm_only_evidence`, except a deny: a buyer is never denied on an AI reading alone, so that case escalates (`R4-extractors`) with both outcomes stated.
-- **Failures fall back.** If the API fails or declines a case, that case falls back to the heuristic with the flag `llm_error`. A bad key or a spent daily quota stops further calls. Per-minute rate limits are retried with backoff.
+- **Failures fall back.** If the API fails or declines a case, that case falls back to the heuristic with the flag `llm_error`. A bad key or a spent daily quota stops further calls. Per-minute rate limits are retried with backoff. An explicit `--extractor llm` stops with a clear message if the provider's SDK or (for Gemini) the key is missing; `auto` quietly stays offline instead.
 - **Answers are cached** in `.cache/`, kept apart per provider and model, so a rerun gives the same answer and makes no calls.
 
 To run it with the free Gemini tier, store your key as the user environment variable `GEMINI_API_KEY` (Windows:
@@ -150,7 +150,7 @@ pip install -e ".[dev]"     # adds pytest, hypothesis and both LLM SDKs for thei
 pytest -q
 ```
 
-There are 409 tests, none of which needs a network or key:
+There are 411 tests, none of which needs a network or key:
 - the 20 expected verdicts
 - the 22 adversarial cases from the spec, in `tests/fixtures/adversarial/`
 - format-drift fixtures

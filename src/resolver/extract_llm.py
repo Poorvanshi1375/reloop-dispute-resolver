@@ -177,6 +177,18 @@ def llm_available(provider: str) -> bool:
     return True
 
 
+def missing_requirement(provider: str) -> Optional[str]:
+    """Why an explicit --extractor llm cannot work with this provider, or None if it can."""
+    try:
+        __import__(_PACKAGES[provider])
+    except ImportError:
+        return f"--extractor llm with provider {provider} needs its SDK: {_INSTALL[provider]}"
+    # The Anthropic SDK can also use an `ant auth login` profile, so only Gemini strictly needs the variable.
+    if provider == "gemini" and not any(os.environ.get(name) for name in _CREDENTIALS[provider]):
+        return "--extractor llm with provider gemini needs GEMINI_API_KEY set in the environment"
+    return None
+
+
 def detect_provider(preferred: str) -> Optional[str]:
     """For --extractor auto: the preferred provider if usable, else any other usable one, else None."""
     for provider in (preferred, *[p for p in PROVIDERS if p != preferred]):

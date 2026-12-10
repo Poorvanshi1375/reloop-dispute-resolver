@@ -166,3 +166,31 @@ def test_real_client_is_built_without_a_network_call(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-used")
     extractor = LLMExtractor(provider="gemini", cache_dir=None)
     assert isinstance(extractor._client(), genai.Client)
+
+
+def test_explicit_llm_mode_refuses_to_run_without_what_it_needs(monkeypatch):
+    for name in KEYS:
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(DataError, match="needs GEMINI_API_KEY"):
+        _extractor("llm", CONFIG, "gemini")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-used")
+    assert isinstance(_extractor("llm", CONFIG, "gemini"), CrossCheckedExtractor)
+
+    import resolver.extract_llm as extract_llm
+
+    monkeypatch.setitem(extract_llm._PACKAGES, "gemini", "package_that_is_not_installed")
+    with pytest.raises(DataError, match=r"needs its SDK: pip install -e \.\[gemini\]"):
+        _extractor("llm", CONFIG, "gemini")
+    assert _extractor("auto", CONFIG, "gemini") is heuristic_only  # auto still falls back quietly
+
+
+def test_cli_reports_a_missing_key_cleanly(monkeypatch, capsys):
+    from resolver.cli import main
+
+    for name in KEYS:
+        monkeypatch.delenv(name, raising=False)
+    code = main(["run", "--data-dir", str(ROOT / "data" / "sample"), "--out", "unused", "--extractor", "llm",
+                 "--config", str(ROOT / "config.yaml")])
+    assert code == 2
+    assert "needs GEMINI_API_KEY" in capsys.readouterr().err

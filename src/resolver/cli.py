@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from .extract_llm import PROVIDERS, LLMExtractor, detect_provider
+from .extract_llm import PROVIDERS, LLMExtractor, detect_provider, missing_requirement
 from .history import DEFAULT_PATTERN_MIN, apply_history
 from .loaders import DataError, Dataset, load_case_json, load_config, load_dataset
 from .merge import CrossCheckedExtractor, Extraction, heuristic_only
@@ -79,6 +79,9 @@ def _extractor(mode: str, config: dict, provider: Optional[str] = None) -> Extra
         if found is None:
             return heuristic_only
         return CrossCheckedExtractor(LLMExtractor.from_config(config, provider=found))
+    problem = missing_requirement(preferred)
+    if problem:
+        raise DataError(problem)
     return CrossCheckedExtractor(LLMExtractor.from_config(config, provider=preferred))
 
 
