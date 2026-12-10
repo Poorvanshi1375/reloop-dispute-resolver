@@ -29,7 +29,7 @@ The spec in that document fixed the architecture, the rule order, the expected v
 
 ## Inside the tool
 
-**Which LLM:** Google Gemini on its free tier (`gemini-3.8-flash`) by default, or Claude if a paid key is available. Both providers get the same prompt and the same checks.
+**Which LLM:** Google Gemini on its free tier (`gemini-3.5-flash-lite`) by default, or Claude if a paid key is available. Both providers get the same prompt and the same checks.
 
 **What the LLM is allowed to do:**
 - It only fills the same 13 facts the offline extractor produces, plus an optional guess at the dispute category (used only when the keyword map finds none).
@@ -39,4 +39,5 @@ The spec in that document fixed the architecture, the rule order, the expected v
 
 **What is and isn't proven:**
 - The offline mode reproduces all 20 expected verdicts with no network.
-- LLM mode is tested for both providers with fake clients and hand-written responses, but it has not yet been run against a live API.
+- LLM mode is tested for both providers with fake clients and hand-written responses.
+- A live run on the free Gemini tier answered all 20 sample disputes, with every quote verified. 19 of 20 verdicts matched offline mode. The exception, D1001, is the guard working: Gemini read a later bare "never received" as a retraction, the cross-check saw that the offline reading gives a different verdict, and the case escalated with both readings stated. Claude mode has not been run live.

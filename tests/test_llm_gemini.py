@@ -45,7 +45,7 @@ def test_request_shape(sample):
     extractor.extract(sample.orders["D1009"], sample.messages["D1009"])
     (call,) = extractor.client.calls
     config = call["config"]
-    assert call["model"] == "gemini-3.8-flash"
+    assert call["model"] == "gemini-3.5-flash-lite"
     assert call["contents"] == render_prompt(sample.orders["D1009"], sample.messages["D1009"])
     assert config.temperature == 0
     assert config.system_instruction == SYSTEM_PROMPT
@@ -130,10 +130,10 @@ def test_bad_key_falls_back_to_offline_and_stops_calling(sample):
 
 def test_provider_and_model_come_from_config():
     assert LLMExtractor.from_config(CONFIG).provider == "gemini"
-    assert LLMExtractor.from_config(CONFIG).model == "gemini-3.8-flash"
+    assert LLMExtractor.from_config(CONFIG).model == "gemini-3.5-flash-lite"
     assert LLMExtractor.from_config(CONFIG, provider="anthropic").model == "claude-opus-5-5"
-    custom = {"llm": {"provider": "gemini", "models": {"gemini": "gemini-3.5-flash-lite"}}}
-    assert LLMExtractor.from_config(custom).model == "gemini-3.5-flash-lite"
+    custom = {"llm": {"provider": "gemini", "models": {"gemini": "gemini-3.8-flash"}}}
+    assert LLMExtractor.from_config(custom).model == "gemini-3.8-flash"
     with pytest.raises(ValueError, match="unknown LLM provider"):
         LLMExtractor(provider="openai")
 

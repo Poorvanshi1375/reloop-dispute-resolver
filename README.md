@@ -83,7 +83,7 @@ Two LLM providers are supported, and both send the same prompt, use the same ans
 
 | Provider | Key | Cost | Model (configurable) |
 | --- | --- | --- | --- |
-| `gemini` (configured default) | `GEMINI_API_KEY`, free from Google AI Studio | Free tier, with rate limits | `gemini-3.8-flash`, temperature 0 |
+| `gemini` (configured default) | `GEMINI_API_KEY`, free from Google AI Studio | Free tier, with daily and per-minute limits | `gemini-3.5-flash-lite`, temperature 0 |
 | `anthropic` | `ANTHROPIC_API_KEY` from the Claude Console, or `ant auth login` | Paid per call | `claude-opus-5-5` |
 
 Pick one with `llm.provider` in `config.yaml` or `--llm-provider`. On Google's free tier, content you send may be
@@ -103,8 +103,13 @@ $env:GEMINI_API_KEY = "your-key"      # set in your own terminal; never commit i
 python -m resolver run --data-dir data/sample --out outputs/llm_run --extractor llm
 ```
 
-**LLM mode is covered by tests with fake clients but has not yet been run against a live API.**
-Each SDK is pinned to the major version it was built and tested against.
+**Live result (free Gemini tier, `gemini-3.5-flash-lite`):** Gemini answered all 20 sample disputes and every
+quote it gave was verified in the chat. 19 of 20 verdicts matched offline mode. In D1001 Gemini misread the
+buyer's later bare "never received" as a retraction of "just got the camera"; the cross-check caught the
+disagreement and escalated with both readings stated instead of following the LLM. Offline mode is the more
+accurate reader on these cases, so it is the one to rely on; LLM mode adds coverage for wording the offline
+reader cannot parse. `gemini-3.8-flash` allows only 20 free requests a day, too few for a full run with retries.
+Claude mode is tested with fake clients only. Each SDK is pinned to the major version it was built and tested against.
 
 ## Configuration
 
@@ -117,7 +122,7 @@ Each SDK is pinned to the major version it was built and tested against.
 | `DATE_DAYFIRST` | true | Read `05/01/2025` as 5 January; set false for US month-first dates |
 | `UNSIGNED_DELIVERY_CONFIRMS` | false | Policy switch: count an unsigned drop-off ("left at door") as confirmed delivery under Rule 3. On the sample it turns D1003, D1008, D1013 and D1017 into denies |
 | `llm.provider` | `gemini` | Which LLM `--extractor llm` uses |
-| `llm.models`, `llm.effort`, `llm.max_tokens`, `llm.cache_dir` | `gemini-3.8-flash` / `claude-opus-5-5`, `medium` (Claude only), 16000, `.cache` | LLM settings |
+| `llm.models`, `llm.effort`, `llm.max_tokens`, `llm.cache_dir` | `gemini-3.5-flash-lite` / `claude-opus-5-5`, `medium` (Claude only), 16000, `.cache` | LLM settings |
 
 ## How a verdict is made
 
@@ -139,7 +144,7 @@ pip install -e ".[dev]"     # adds pytest, hypothesis and both LLM SDKs for thei
 pytest -q
 ```
 
-There are 393 tests, none of which needs a network or key:
+There are 394 tests, none of which needs a network or key:
 - the 20 expected verdicts
 - the 22 adversarial cases from the spec, in `tests/fixtures/adversarial/`
 - format-drift fixtures
