@@ -109,7 +109,7 @@ def _raises(exc):
         (errors.ServerError(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}}), False),
         (httpx.ConnectError("no route"), False),
     ],
-    ids=["bad-key", "forbidden", "quota", "server-busy", "offline"],
+    ids=["bad-key", "forbidden", "per-minute-limit", "daily-quota", "server-busy", "offline"],
 )
 def test_api_errors_map_to_fatal_or_per_case(sample, exc, fatal):
     with pytest.raises(LLMError) as raised:
